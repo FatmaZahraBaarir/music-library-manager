@@ -27,8 +27,6 @@ class MusicBrainzService:
 		self,
 		session=None,
 		timeout=DEFAULT_TIMEOUT,
-		sleep_function=None,
-		time_function=None,
 	):
 		"""
 		@brief Initialise le client MusicBrainz.
@@ -37,15 +35,9 @@ class MusicBrainzService:
 		@type session requests.Session ou None
 		@param timeout Délai maximal d'une requête en secondes.
 		@type timeout float
-		@param sleep_function Fonction d'attente injectée pour les tests.
-		@type sleep_function callable ou None
-		@param time_function Fonction donnant le temps monotone pour les tests.
-		@type time_function callable ou None
 		"""
 		self.session = requests.Session() if session is None else session
 		self.timeout = timeout
-		self.sleep_function = time.sleep if sleep_function is None else sleep_function
-		self.time_function = time.monotonic if time_function is None else time_function
 		self.last_request_time = None
 
 	@staticmethod
@@ -92,10 +84,10 @@ class MusicBrainzService:
 		if self.last_request_time is None:
 			return
 
-		elapsed = self.time_function() - self.last_request_time
+		elapsed = time.monotonic() - self.last_request_time
 		remaining = self.MINIMUM_REQUEST_INTERVAL - elapsed
 		if remaining > 0:
-			self.sleep_function(remaining)
+			time.sleep(remaining)
 
 	@staticmethod
 	def _retry_delay(response):
@@ -117,7 +109,7 @@ class MusicBrainzService:
 
 		for attempt in range(2):
 			self._wait_for_rate_limit()
-			self.last_request_time = self.time_function()
+			self.last_request_time = time.monotonic()
 
 			try:
 				response = self.session.get(
@@ -129,12 +121,12 @@ class MusicBrainzService:
 			except requests.RequestException as error:
 				last_error = error
 				if attempt == 0:
-					self.sleep_function(1.0)
+					time.sleep(1.0)
 					continue
 				break
 
 			if response.status_code in self.RETRY_STATUS_CODES and attempt == 0:
-				self.sleep_function(self._retry_delay(response))
+				time.sleep(self._retry_delay(response))
 				continue
 
 			try:

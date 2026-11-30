@@ -26,7 +26,8 @@ class AlbumService:
 
 	@staticmethod
 	def _normalize_required_text(value, field_name):
-		"""@brief Nettoie un texte requis ou lève une erreur fonctionnelle."""
+		"""@brief Nettoie un texte requis ou lève une erreur fonctionnelle.
+			@return Le texte normalisé, sans caractères indésirables sans modifer la chaîne originale"""
 		if not isinstance(value, str) or not value.strip():
 			raise ValueError(f"Le champ {field_name} est obligatoire.")
 		return value.strip()

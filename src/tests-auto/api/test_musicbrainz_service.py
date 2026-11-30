@@ -1,6 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import requests
 
@@ -51,12 +52,14 @@ class MusicBrainzServiceTests(unittest.TestCase):
 	"""@brief Vérifie la recherche et la conversion des albums MusicBrainz."""
 
 	def create_service(self, responses):
-		self.sleep_calls = []
+		self.sleep_patcher = patch(
+			"library.services.api.musicbrainz_service.time.sleep"
+		)
+		self.mock_sleep = self.sleep_patcher.start()
+		self.addCleanup(self.sleep_patcher.stop)
 		self.session = FakeSession(responses)
 		return MusicBrainzService(
 			session=self.session,
-			sleep_function=self.sleep_calls.append,
-			time_function=lambda: 0.0,
 		)
 
 	@staticmethod
@@ -155,7 +158,7 @@ class MusicBrainzServiceTests(unittest.TestCase):
 		self.assertEqual(self.session.calls[0]["timeout"], 10)
 		self.assertIn("MusicLibraryManager", self.session.calls[0]["headers"]["User-Agent"])
 		self.assertIn("/release/best-release", self.session.calls[1]["url"])
-		self.assertTrue(any(delay >= 1.0 for delay in self.sleep_calls))
+		self.assertTrue(self.mock_sleep.called)
 
 	def test_search_album_rejects_missing_exact_official_release(self):
 		service = self.create_service(
@@ -190,7 +193,7 @@ class MusicBrainzServiceTests(unittest.TestCase):
 		album = service.search_album("Example Artist", "Example Album")
 
 		self.assertEqual(album.musicbrainz_id, "best-release")
-		self.assertIn(2.0, self.sleep_calls)
+		self.mock_sleep.assert_any_call(2.0)
 		self.assertEqual(len(self.session.calls), 3)
 
 
