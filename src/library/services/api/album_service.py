@@ -1,5 +1,6 @@
 from library.services.api.lyrics_service import LyricsService
 from library.services.api.musicbrainz_service import MusicBrainzService
+from library.services.common.text_validation import normalize_required_text
 
 
 class AlbumService:
@@ -25,19 +26,11 @@ class AlbumService:
 		self.album_cache = {}
 
 	@staticmethod
-	def _normalize_required_text(value, field_name):
-		"""@brief Nettoie un texte requis ou lève une erreur fonctionnelle.
-			@return Le texte normalisé, sans caractères indésirables sans modifer la chaîne originale"""
-		if not isinstance(value, str) or not value.strip():
-			raise ValueError(f"Le champ {field_name} est obligatoire.")
-		return value.strip()
-
-	@classmethod
-	def _cache_key(cls, artist, album_title):
-		"""@brief Construit une clé insensible à la casse et aux espaces externes."""
+	def _cache_key(artist, album_title):
+		"""@brief Construit une clé de cache à partir de textes déjà normalisés."""
 		return (
-			cls._normalize_required_text(artist, "artiste").casefold(),
-			cls._normalize_required_text(album_title, "album").casefold(),
+			artist.casefold(),
+			album_title.casefold(),
 		)
 
 	def get_album(self, artist, album_title):
@@ -52,8 +45,8 @@ class AlbumService:
 		@rtype Album
 		@raise ValueError Si l'album ne peut pas être récupéré.
 		"""
-		artist = self._normalize_required_text(artist, "artiste")
-		album_title = self._normalize_required_text(album_title, "album")
+		artist = normalize_required_text(artist, "artiste")
+		album_title = normalize_required_text(album_title, "album")
 		key = self._cache_key(artist, album_title)
 		if key in self.album_cache:
 			return self.album_cache[key]

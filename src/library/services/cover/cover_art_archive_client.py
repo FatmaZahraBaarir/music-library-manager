@@ -3,6 +3,7 @@ import time
 import requests
 
 from library.models.cover import Cover
+from library.services.common.http_utils import retry_delay
 
 
 class CoverArtArchiveClient:
@@ -43,16 +44,6 @@ class CoverArtArchiveClient:
 		if not isinstance(musicbrainz_id, str) or not musicbrainz_id.strip():
 			raise ValueError("L'identifiant MusicBrainz est obligatoire.")
 		return musicbrainz_id.strip()
-
-	@staticmethod
-	def _retry_delay(response):
-		"""@brief Calcule un délai de nouvelle tentative borné à dix secondes."""
-		retry_after = response.headers.get("Retry-After", "1")
-		try:
-			delay = float(retry_after)
-		except (TypeError, ValueError):
-			delay = 1.0
-		return min(max(delay, 0.0), 10.0)
 
 	def _read_limited_content(self, response):
 		"""
@@ -116,7 +107,7 @@ class CoverArtArchiveClient:
 			if response.status_code == 404:
 				return None
 			if response.status_code in self.RETRY_STATUS_CODES and attempt == 0:
-				self.sleep_function(self._retry_delay(response))
+				self.sleep_function(retry_delay(response))
 				continue
 
 			try:

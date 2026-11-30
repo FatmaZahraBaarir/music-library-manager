@@ -4,6 +4,8 @@ import requests
 
 from library.models.album import Album
 from library.models.album_track_info import AlbumTrackInfo
+from library.services.common.http_utils import retry_delay
+from library.services.common.text_validation import normalize_required_text
 
 
 class MusicBrainzService:
@@ -39,13 +41,6 @@ class MusicBrainzService:
 		self.session = requests.Session() if session is None else session
 		self.timeout = timeout
 		self.last_request_time = None
-
-	@staticmethod
-	def _normalize_required_text(value, field_name):
-		"""@brief Nettoie un texte requis ou lève une erreur fonctionnelle."""
-		if not isinstance(value, str) or not value.strip():
-			raise ValueError(f"Le champ {field_name} est obligatoire.")
-		return value.strip()
 
 	@staticmethod
 	def _escape_query_value(value):
@@ -89,16 +84,6 @@ class MusicBrainzService:
 		if remaining > 0:
 			time.sleep(remaining)
 
-	@staticmethod
-	def _retry_delay(response):
-		"""@brief Calcule un délai de nouvelle tentative borné à dix secondes."""
-		retry_after = response.headers.get("Retry-After", "1")
-		try:
-			delay = float(retry_after)
-		except (TypeError, ValueError):
-			delay = 1.0
-		return min(max(delay, 0.0), 10.0)
-
 	def _request_json(self, url, params):
 		"""
 		@brief Exécute une requête JSON avec une seule nouvelle tentative.
@@ -121,12 +106,12 @@ class MusicBrainzService:
 			except requests.RequestException as error:
 				last_error = error
 				if attempt == 0:
-					time.sleep(1.0)
+					time.sleep(self.DEFAULT_TIMEOUT)
 					continue
 				break
 
 			if response.status_code in self.RETRY_STATUS_CODES and attempt == 0:
-				time.sleep(self._retry_delay(response))
+				time.sleep(retry_delay(response))
 				continue
 
 			try:
@@ -245,8 +230,8 @@ class MusicBrainzService:
 		@rtype Album
 		@raise ValueError Si les paramètres, le réseau ou la réponse sont invalides.
 		"""
-		artist = self._normalize_required_text(artist, "artiste")
-		album_title = self._normalize_required_text(album_title, "album")
+		artist = normalize_required_text(artist, "artiste")
+		album_title = normalize_required_text(album_title, "album")
 		query = (
 			f'release:"{self._escape_query_value(album_title)}" '
 			f'AND artist:"{self._escape_query_value(artist)}"'

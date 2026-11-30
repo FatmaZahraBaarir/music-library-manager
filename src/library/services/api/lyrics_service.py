@@ -2,6 +2,9 @@ import time
 
 import requests
 
+from library.services.common.http_utils import retry_delay
+from library.services.common.text_validation import normalize_required_text
+
 
 class LyricsService:
 	"""
@@ -30,23 +33,6 @@ class LyricsService:
 		self.session = requests.Session() if session is None else session
 		self.timeout = timeout
 		self.sleep_function = time.sleep if sleep_function is None else sleep_function
-
-	@staticmethod
-	def _normalize_required_text(value, field_name):
-		"""@brief Nettoie un texte requis ou lève une erreur fonctionnelle."""
-		if not isinstance(value, str) or not value.strip():
-			raise ValueError(f"Le champ {field_name} est obligatoire.")
-		return value.strip()
-
-	@staticmethod
-	def _retry_delay(response):
-		"""@brief Calcule un délai de nouvelle tentative borné à dix secondes."""
-		retry_after = response.headers.get("Retry-After", "1")
-		try:
-			delay = float(retry_after)
-		except (TypeError, ValueError):
-			delay = 1.0
-		return min(max(delay, 0.0), 10.0)
 
 	@staticmethod
 	def _optional_lyrics(value):
@@ -78,7 +64,7 @@ class LyricsService:
 			if response.status_code == 404:
 				return None
 			if response.status_code in self.RETRY_STATUS_CODES and attempt == 0:
-				self.sleep_function(self._retry_delay(response))
+				self.sleep_function(retry_delay(response))
 				continue
 
 			try:
@@ -116,9 +102,9 @@ class LyricsService:
 		@rtype str ou None
 		@raise ValueError Si les paramètres ou la réponse réseau sont invalides.
 		"""
-		title = self._normalize_required_text(title, "titre")
-		artist = self._normalize_required_text(artist, "artiste")
-		album_title = self._normalize_required_text(album_title, "album")
+		title = normalize_required_text(title, "titre")
+		artist = normalize_required_text(artist, "artiste")
+		album_title = normalize_required_text(album_title, "album")
 		params: dict[str, object] = {
 			"track_name": title,
 			"artist_name": artist,
