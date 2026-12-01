@@ -12,6 +12,7 @@ from gui.library_view import LibraryView
 from gui.metadata_dialog import MetadataForm
 from gui.playlist_dialog import PlaylistDialog
 from gui.playlist_button import PlaylistButton
+from pathlib import Path
 
 class MainWindow:
 	"""
@@ -58,8 +59,30 @@ class MainWindow:
 		self.cadreLecteur.pack(side=tk.BOTTOM, fill=tk.X)
 		self.player_bar = PlayerBar(self.cadreLecteur)
 
+		self.lecture_en_pause = False
+		self.player_bar.play_button.config(command=self.on_play_pause)
+
+		self.files_en_lecture = []
+		self.position_lecture = None
+
+		self.player_bar.next_button.config(
+			command=self.on_next_track, state=tk.DISABLED
+		)
+
+		self.player_bar.previous_button.config(
+			command=lambda: self.on_next_track(-1)
+		)
+
 		# Menu à gauche.
-		self.cadreMenu = tk.Frame(self.fenetre, bg="#f1f5f9", width=200)
+		self.cadreEntete = tk.Frame(self.fenetre, bg="#f1f5f9")
+		self.cadreEntete.pack(side=tk.TOP, fill=tk.X)
+		self.home_view = HomeView(
+			self.cadreEntete,
+			self.on_open_folder,
+			self.on_open_file,
+			self.on_load_playlist,
+		)
+		self.cadreMenu = tk.Frame(self.fenetre, bg="#dbe5f2", width=200)
 		self.cadreMenu.pack(side=tk.LEFT, fill=tk.Y)
 		self.sidebar = Sidebar(self.cadreMenu, self.on_create_playlist, self.on_home)
 
@@ -80,28 +103,57 @@ class MainWindow:
 		self.on_home()
 
 	def create_metadata_panel(self):
-		"""@brief Construit le panneau utilisé dans les vues de morceaux."""
-		# Informations du morceau à droite.
+		"""Crée le panneau de droite avec la pochette et les deux onglets."""
 		self.cadreMetadonnees = tk.Frame(self.cadrePrincipal, bg="#ffffff")
 		self.cadreMetadonnees.pack(side=tk.RIGHT, fill=tk.Y, padx=15, pady=10)
 
-		# Emplacement carré de la pochette.
-		self.cover_canvas = tk.Canvas(self.cadreMetadonnees, width=160, height=160, bg="#f1f5f9")
+		self.cover_canvas = tk.Canvas(
+			self.cadreMetadonnees, width=160, height=160, bg="#f1f5f9"
+		)
 		self.cover_canvas.pack(pady=10)
-		self.cover_canvas.create_text(80, 80, text="Pochette indisponible", fill="#475569", font=("Arial", 10))
+		self.cover_canvas.create_text(80, 80, text="Pochette indisponible")
 
-		# Titre du panneau de droite.
-		self.metadata_label = tk.Label(self.cadreMetadonnees, text="Métadonnées du morceau", bg="#ffffff", fg="#1e293b")
-		self.metadata_label.pack(pady=10)
+		cadreOnglets = tk.Frame(self.cadreMetadonnees, bg="#ffffff")
+		cadreOnglets.pack(fill=tk.X)
 
-		# Informations du morceau ou message destiné à l'utilisateur.
+		tk.Button(
+			cadreOnglets, text="Métadonnées",
+			command=lambda: self.afficher_onglet("metadonnees"),
+		).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+		tk.Button(
+			cadreOnglets, text="Paroles",
+			command=lambda: self.afficher_onglet("paroles"),
+		).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+		self.cadreOngletMetadonnees = tk.Frame(self.cadreMetadonnees, bg="#ffffff")
+		self.cadreOngletParoles = tk.Frame(self.cadreMetadonnees, bg="#ffffff")
+
 		self.metadata_message.set("Aucun morceau sélectionné")
-
-		self.metadata_text = tk.Label(self.cadreMetadonnees, textvariable=self.metadata_message, bg="#ffffff", fg="#1e293b")
+		self.metadata_text = tk.Label(
+			self.cadreOngletMetadonnees,
+			textvariable=self.metadata_message, bg="#ffffff",
+		)
 		self.metadata_text.pack(pady=5)
+		self.metadata_form = MetadataForm(
+			self.cadreOngletMetadonnees, self.on_save_metadata
+		)
 
-		# Formulaire de modification.
-		self.metadata_form = MetadataForm(self.cadreMetadonnees, self.on_save_metadata)
+		tk.Label(
+			self.cadreOngletParoles, text="Paroles indisponibles", bg="#ffffff",
+		).pack(pady=15)
+
+		self.afficher_onglet("metadonnees")
+
+	def afficher_onglet(self, onglet):
+		"""Change le contenu affiché sous la pochette."""
+		self.cadreOngletMetadonnees.pack_forget()
+		self.cadreOngletParoles.pack_forget()
+
+		if onglet == "metadonnees":
+			self.cadreOngletMetadonnees.pack(fill=tk.X)
+		else:
+			self.cadreOngletParoles.pack(fill=tk.X)
 
 
 	def update_navigation(self, vue, playlist=None):
@@ -161,6 +213,96 @@ class MainWindow:
 		if self.metadata_form is not None:
 			self.metadata_form.clear_fields()
 
+	def on_play_pause(self):
+		"""Lance le morceau sélectionné ou alterne entre lecture et pause."""
+		try:
+			selection = ()
+			if hasattr(self, "library_view"):
+				liste = self.library_view.files_list
+				if liste.winfo_exists():
+					selection = liste.curselection()
+
+			chemin = None
+			if selection:
+				chemin = self.audio_files[selection[0]]
+
+			chemin_en_cours = None
+			if self.position_lecture is not None:
+				chemin_en_cours = self.files_en_lecture[self.position_lecture]
+
+			if chemin is None or chemin == chemin_en_cours:
+				if self.lecture_en_pause:
+					self.library_service.resume_playback()
+					self.lecture_en_pause = False
+					self.player_bar.play_button.config(text="⏸")
+					return
+
+				if self.library_service.is_playing():
+					self.library_service.pause_playback()
+					self.lecture_en_pause = True
+					self.player_bar.play_button.config(text="▶")
+					return
+
+			if chemin is None:
+				messagebox.showinfo(
+					"Lecture", "Sélectionne un morceau dans la liste.",
+					parent=self.fenetre,
+				)
+				return
+
+			morceau = self.library_service.play_track(chemin)
+			self.lecture_en_pause = False
+			self.player_bar.show_track(morceau)
+
+			curseur = self.player_bar.progress_scale
+			duree = morceau.duration_seconds
+			curseur.config(state=tk.NORMAL, to=duree or 1)
+			curseur.set(0)
+			curseur.config(state=tk.DISABLED)
+
+			self.files_en_lecture = self.audio_files.copy()
+			self.position_lecture = selection[0]
+			self.update_next_button()
+			self.player_bar.play_button.config(text="⏸")
+
+		except (OSError, ValueError) as erreur:
+			messagebox.showwarning(
+				"Lecture impossible", str(erreur), parent=self.fenetre
+			)
+
+	def on_create_default_playlist(self):
+		"""Génère la playlist par défaut depuis le dossier choisi."""
+		dossier = filedialog.askdirectory(
+			parent=self.fenetre,
+			title="Choisir le dossier de musique",
+		)
+		if not dossier:
+			return
+
+		chemin_playlist = Path(dossier) / "default_playlist.xspf"
+
+		if chemin_playlist.exists():
+			confirmation = messagebox.askyesno(
+				"Remplacer la playlist",
+				"Le fichier default_playlist.xspf existe déjà. Le remplacer ?",
+				parent=self.fenetre,
+			)
+			if not confirmation:
+				return
+
+		try:
+			playlist = self.library_service.create_playlist_from_directory(
+				dossier, chemin_playlist
+			)
+		except (OSError, ValueError) as erreur:
+			messagebox.showwarning(
+				"Création impossible", str(erreur), parent=self.fenetre
+			)
+			return
+
+		self.on_playlist_created(playlist)
+
+
 	def on_open_folder(self):
 		"""
 		@brief Affiche les fichiers audio du dossier choisi.
@@ -194,6 +336,8 @@ class MainWindow:
 		# Message visible même lorsque le panneau des métadonnées est absent.
 		if len(self.audio_files) == 0:
 			messagebox.showinfo("Aucun morceau", "Aucun fichier MP3 ou FLAC reconnu dans ce dossier.", parent=self.fenetre)
+
+
 	def on_file_selected(self):
 		"""
 		@brief Remplit le formulaire avec les informations du morceau choisi.
@@ -222,26 +366,8 @@ class MainWindow:
 		# Affichage des métadonnées dans les champs.
 		metadata = self.selected_track.metadata
 		self.metadata_form.display_metadata(metadata)
+		self.metadata_message.set("")
 
-		# Conversion de la durée en minutes et secondes.
-		duree = self.selected_track.duration_seconds
-
-		if duree is None:
-			texteDuree = "Non renseignée"
-		else:
-			totalSecondes = int(duree)
-			minutes = totalSecondes // 60
-			secondes = totalSecondes % 60
-
-			# Ajout du zéro pour afficher, par exemple, 0:03.
-			if secondes < 10:
-				texteDuree = str(minutes) + ":0" + str(secondes)
-			else:
-				texteDuree = str(minutes) + ":" + str(secondes)
-
-		# Le format et la durée ne sont pas modifiables.
-		texte = f"Format : {self.selected_track.format.value.upper()}\nDurée : {texteDuree}"
-		self.metadata_message.set(texte)
 
 	def on_save_metadata(self):
 		"""
@@ -299,16 +425,30 @@ class MainWindow:
 		self.cadreBibliotheque = tk.Frame(self.cadrePrincipal, bg="#ffffff")
 		self.cadreBibliotheque.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=15, pady=10)
 
-		if accueil:
-			self.home_view = HomeView(self.cadreBibliotheque, self.on_open_folder, self.on_open_file, self.on_load_playlist)
-
 		self.library_view = LibraryView(self.cadreBibliotheque, self.on_file_selected)
+		self.home_view.creer_menu_ouverture(
+			self.library_view.cadreTitre,
+			self.on_open_folder,
+			self.on_open_file,
+			self.on_load_playlist,
+			self.on_create_default_playlist,
+		)
+
 		if accueil:
 			self.library_view.files_list.config(height=10)
-			if len(self.audio_files) == 0:
-				self.library_view.instructions_label.config(text="Ouvrez un dossier ou des morceaux avec le menu Ouvrir.")
+
+		if len(self.audio_files) == 0:
+			if accueil:
+				message = "Aucun morceau chargé.\nUtilisez « Ouvrir » pour choisir des fichiers ou un dossier."
 			else:
-				self.library_view.instructions_label.config(text="Sélectionnez un morceau, puis cliquez sur « Afficher les métadonnées ».")
+				message = "Cette playlist est vide.\nUtilisez « Gérer les morceaux » pour en ajouter."
+
+			tk.Label(
+				self.library_view.files_list,
+				text=message,
+				bg="#f1f5f9",
+				fg="#475569",
+			).place(relx=0.5, rely=0.5, anchor=tk.CENTER)
 
 		# Seul le texte affiché est raccourci ; les chemins complets restent en mémoire.
 		for cheminFichier in self.audio_files:
@@ -323,7 +463,28 @@ class MainWindow:
 				while position > 0 and cheminTexte[position] != "/":
 					position -= 1
 				nomAffiche = cheminTexte[position + 1:]
-			self.library_view.files_list.insert(tk.END, nomAffiche)
+			artiste = "—"
+			album = "—"
+			duree = "—"
+			format = "-"
+
+			try:
+				morceau = self.library_service.read_track(cheminFichier)
+				format_audio = morceau.format.value.upper()
+				titre = morceau.metadata.title or nomAffiche
+				artiste = morceau.metadata.artist or "—"
+				album = morceau.metadata.album_title or "—"
+
+				if morceau.duration_seconds is not None:
+					secondes = int(morceau.duration_seconds)
+					minutes = secondes // 60
+					secondes = secondes % 60
+					duree = f"{minutes}:{secondes:02d}"
+			except ValueError:
+				titre = nomAffiche
+
+			ligne = f"{titre[:22]:<22}  {artiste[:17]:<17}  {album[:17]:<17}  {duree:<9}  {format_audio}"
+			self.library_view.files_list.insert(tk.END, ligne)
 
 		if accueil:
 			if self.dossierBibliotheque != "":
@@ -458,7 +619,17 @@ class MainWindow:
 			return
 
 		# Choix de l'emplacement du fichier.
-		cheminPlaylist = filedialog.asksaveasfilename(parent=self.fenetre, title="Enregistrer la playlist", defaultextension=".xspf", filetypes=[("Playlist XSPF", "*.xspf")])
+		nom_fichier = self.playlist.name
+		if not nom_fichier.lower().endswith(".xspf"):
+			nom_fichier += ".xspf"
+
+		cheminPlaylist = filedialog.asksaveasfilename(
+			parent=self.fenetre,
+			title="Enregistrer la playlist",
+			initialfile=nom_fichier,
+			defaultextension=".xspf",
+			filetypes=[("Playlist XSPF", "*.xspf")],
+		)
 
 		if cheminPlaylist == "":
 			return
@@ -510,10 +681,8 @@ class MainWindow:
 		self.metadata_message.set("Aucun morceau sélectionné")
 
 		# Le panneau est recréé quand les métadonnées sont demandées.
-		if self.cadreMetadonnees is not None:
-			self.cadreMetadonnees.destroy()
-			self.cadreMetadonnees = None
-			self.metadata_form = None
+		if self.cadreMetadonnees is None:
+			self.create_metadata_panel()
 
 		self.show_library()
 
@@ -575,3 +744,48 @@ class MainWindow:
 
 		# Actualisation de la liste affichée.
 		self.on_open_playlist(self.playlist)
+
+	def update_next_button(self):
+		"""Active Suivant quand il reste un morceau dans la liste."""
+		if (
+				self.position_lecture is not None
+				and self.position_lecture + 1 < len(self.files_en_lecture)
+		):
+			self.player_bar.next_button.config(state=tk.NORMAL)
+		else:
+			self.player_bar.next_button.config(state=tk.DISABLED)
+		if self.position_lecture is not None and self.position_lecture > 0:
+			self.player_bar.previous_button.config(state=tk.NORMAL)
+		else:
+			self.player_bar.previous_button.config(state=tk.DISABLED)
+
+	def on_next_track(self, decalage=1):
+		"""Lance le morceau suivant ou précédent dans la liste en cours."""
+		if self.position_lecture is None:
+			return
+
+		nouvelle_position = self.position_lecture + decalage
+		if nouvelle_position < 0 or nouvelle_position >= len(self.files_en_lecture):
+			return
+
+		try:
+			chemin = self.files_en_lecture[nouvelle_position]
+			morceau = self.library_service.play_track(chemin)
+			self.player_bar.show_track(morceau)
+
+			curseur = self.player_bar.progress_scale
+			duree = morceau.duration_seconds
+			curseur.config(state=tk.NORMAL, to=duree or 1)
+			curseur.set(0)
+
+			curseur.config(state=tk.DISABLED)
+		except (OSError, ValueError) as erreur:
+			messagebox.showwarning(
+				"Lecture impossible", str(erreur), parent=self.fenetre
+			)
+			return
+
+		self.position_lecture = nouvelle_position
+		self.lecture_en_pause = False
+		self.player_bar.play_button.config(text="⏸")
+		self.update_next_button()
