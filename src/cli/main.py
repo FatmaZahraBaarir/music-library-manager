@@ -52,7 +52,7 @@ def create_parser():
 		"-p",
 		"--play",
 		metavar="FICHIER",
-		help="lit un fichier audio",
+		help="lit un fichier MP3, FLAC ou une playlist XSPF",
 	)
 	parser.add_argument("--title", metavar="TITRE", help="modifie le titre avec -f")
 	parser.add_argument("--artist", metavar="ARTISTE", help="modifie l'artiste avec -f")
@@ -221,17 +221,23 @@ def read_command():
 
 
 def process_play(args, library_service):
-	"""Démarre un fichier audio et garde le CLI actif jusqu'à sa fin."""
+	"""Démarre un morceau ou une playlist et garde le CLI actif."""
 	file_path = args.play
+	is_playlist = Path(file_path).suffix.lower() == ".xspf"
 	is_paused = False
 
 	try:
-		library_service.play_track(file_path)
-		print(f"Lecture en cours : {file_path}")
+		if is_playlist:
+			playlist = library_service.load_playlist(file_path)
+			library_service.play_playlist(playlist)
+			print(f"Lecture de la playlist : {file_path}")
+		else:
+			library_service.play_track(file_path)
+			print(f"Lecture en cours : {file_path}")
 		print("Tapez q puis Entrée pour arrêter, k puis Entrée pour pause/reprise.")
 
 		# Vérifie si le morceau est encore en cours
-		while is_paused or library_service.is_playing():
+		while is_paused or is_playlist or library_service.is_playing():
 			command = read_command()
 			if command == "q":
 				library_service.stop_playback()
@@ -246,6 +252,10 @@ def process_play(args, library_service):
 					library_service.pause_playback()
 					is_paused = True
 					print("Lecture en pause.")
+			if is_playlist and not is_paused:
+				current_track = library_service.update_playlist_playback()
+				if current_track is None:
+					break
 			time.sleep(0.1)
 
 	except KeyboardInterrupt:
@@ -253,7 +263,10 @@ def process_play(args, library_service):
 		print("Lecture arrêtée.")
 		return 0
 
-	print("Lecture terminée.")
+	if is_playlist:
+		print("Lecture de la playlist terminée.")
+	else:
+		print("Lecture terminée.")
 	return 0
 
 
