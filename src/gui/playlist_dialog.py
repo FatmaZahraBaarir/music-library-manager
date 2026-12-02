@@ -4,6 +4,7 @@
 
 import tkinter as tk
 from tkinter import filedialog, messagebox
+from pathlib import Path
 
 
 class PlaylistDialog:
@@ -13,152 +14,208 @@ class PlaylistDialog:
 
 	def __init__(self, cadrePlaylist, library_service, on_playlist_created, on_cancel):
 		"""
-		@brief Crée les champs et les boutons du formulaire.
+		@brief Construit le formulaire de création d'une playlist.
 
-		@param cadrePlaylist Cadre contenant le formulaire.
+		@param cadrePlaylist Cadre qui contient le formulaire.
 		@type cadrePlaylist tkinter.Frame
 		@param library_service Service de la bibliothèque.
 		@type library_service LibraryService
-		@param on_playlist_created Méthode appelée après validation du nom pour transmettre la playlist créée.
-		@param on_cancel Méthode appelée pour annuler.
+		@param on_playlist_created Action qui reçoit la playlist après validation.
+		@param on_cancel Action appelée si l'utilisateur annule la création.
 		"""
 		self.library_service = library_service
 		self.on_playlist_created = on_playlist_created
 
-		# Playlist préparée avant la validation.
+		# La playlist reçoit les morceaux avant la validation de son nom.
 		self.playlist = self.library_service.create_empty_playlist("")
 
-		# Titre du formulaire.
-		self.titre_label = tk.Label(cadrePlaylist, text="Créer une playlist", font=("Arial", 16), bg="#ffffff", fg="#1e293b")
+		self.titre_label = tk.Label(cadrePlaylist, text="Créer une playlist", font=("Arial", 16), bg="#ffffff",fg="#1e293b")
 		self.titre_label.pack(pady=15)
 
-		# Saisie du nom de la playlist.
 		self.nom_label = tk.Label(cadrePlaylist, text="Nom de la playlist", bg="#ffffff", fg="#1e293b")
 		self.nom_label.pack(pady=5)
 
-		self.nom_var = tk.StringVar()
-		self.nom_entry = tk.Entry(cadrePlaylist, textvariable=self.nom_var, width=35, bg="#f1f5f9", fg="#1e293b")
-		self.nom_entry.pack(pady=5)
-
-		# Cadre contenant le menu d’ajout des morceaux.
+		# Le champ du nom et le menu Ajouter partagent la même ligne.
 		self.cadreChoix = tk.Frame(cadrePlaylist, bg="#ffffff")
 		self.cadreChoix.pack(pady=10)
 
-		# Menu d'ajout : morceaux sélectionnés ou dossier entier.
+		self.nom_var = tk.StringVar()
+		self.nom_entry = tk.Entry(self.cadreChoix, textvariable=self.nom_var, width=35, bg="#f1f5f9", fg="#1e293b")
+		self.nom_entry.pack(side=tk.LEFT, padx=(0, 10))
+
+		# L'utilisateur peut ajouter des fichiers ou explorer un dossier.
 		self.ajouter_button = tk.Menubutton(self.cadreChoix, text="Ajouter", relief=tk.RAISED)
-		self.ajouter_button.pack(padx=5)
+		self.ajouter_button.pack(side=tk.LEFT)
 
 		self.menuAjout = tk.Menu(self.ajouter_button, tearoff=False)
 		self.menuAjout.add_command(label="Des morceaux", command=self.choose_track)
 		self.menuAjout.add_command(label="Un dossier", command=self.choose_folder)
 		self.ajouter_button.config(menu=self.menuAjout)
 
-		# Affichage des morceaux choisis.
-		self.morceaux_list = tk.Listbox(cadrePlaylist, width=45, height=10, bg="#f1f5f9", fg="#1e293b")
+		# Le compteur indique le total des morceaux ajoutés au formulaire.
+		self.morceaux_list = tk.Listbox(cadrePlaylist, width=50, height=12, bg="#f1f5f9", fg="#1e293b")
 		self.morceaux_list.pack(padx=10, pady=10)
 
-		# Cadre regroupant les boutons de validation.
+		self.compteur_label = tk.Label(cadrePlaylist, text="Morceaux sélectionnés : 0", bg="#ffffff", fg="#475569")
+		self.compteur_label.pack(pady=(0, 5))
+
+		# Les boutons Créer et Annuler sont regroupés sous la liste.
 		self.cadreValidation = tk.Frame(cadrePlaylist, bg="#ffffff")
 		self.cadreValidation.pack(pady=10)
 
-		# Validation ou annulation.
 		self.creer_button = tk.Button(self.cadreValidation, text="Créer", command=self.create_playlist)
 		self.creer_button.pack(side=tk.LEFT, padx=5)
 
 		self.annuler_button = tk.Button(self.cadreValidation, text="Annuler", command=on_cancel)
 		self.annuler_button.pack(side=tk.LEFT, padx=5)
 
-	def choose_track(self):
-		"""
-		@brief Ajoute les fichiers audio sélectionnés à la playlist.
-		"""
-		cheminsFichiers = filedialog.askopenfilenames(title="Choisir des morceaux", filetypes=[("Fichiers audio", "*.mp3 *.flac")])
 
-		if len(cheminsFichiers) == 0:
-			return
+	@staticmethod
+	def add_tracks(library_service, playlist, chemins):
+		"""
+		@brief Ajoute les fichiers audio valides à la playlist.
 
-		nombreAjoutes = 0
+		@param library_service Service utilisé pour ajouter un morceau.
+		@param playlist Playlist à compléter.
+		@param chemins Chemins des fichiers sélectionnés.
+		@return Les morceaux ajoutés et le nombre de fichiers en erreur.
+		"""
+		morceauxAjoutes = []
 		nombreErreurs = 0
 
-		# Ajout de chaque fichier ; un fichier invalide n'empêche pas les suivants.
-		for cheminFichier in cheminsFichiers:
+		# Un fichier illisible est compté et la boucle passe au suivant.
+		for chemin in chemins:
 			try:
-				morceau = self.library_service.add_track_to_playlist(self.playlist, cheminFichier)
+				morceau = library_service.add_track_to_playlist(playlist, chemin)
 			except ValueError:
 				nombreErreurs += 1
 			else:
-				# Affichage du nom du fichier uniquement.
-				cheminTexte = str(morceau.file_path)
-				position = len(cheminTexte) - 1
-				while position > 0 and cheminTexte[position] != "/":
-					position -= 1
+				morceauxAjoutes.append(morceau)
+		return morceauxAjoutes, nombreErreurs
 
-				nomFichier = cheminTexte[position + 1:]
-				self.morceaux_list.insert(tk.END, nomFichier)
-				nombreAjoutes += 1
 
+	def choose_track(self):
+		"""@brief Ouvre la sélection de fichiers et ajoute les morceaux choisis."""
+		cheminsFichiers = filedialog.askopenfilenames(title="Choisir des morceaux", filetypes=[("Fichiers audio", "*.mp3 *.flac")])
+		if not cheminsFichiers:
+			return
+		morceauxAjoutes, nombreErreurs = self.add_tracks(self.library_service, self.playlist, cheminsFichiers)
+
+		# Le formulaire affiche uniquement le nom des fichiers ajoutés.
+		for morceau in morceauxAjoutes:
+			nomFichier = Path(morceau.file_path).name
+			self.morceaux_list.insert(tk.END, nomFichier)
+
+		# Le compteur est cumulatif, tandis que le message concerne cet ajout.
+		self.compteur_label.config(text=f"Morceaux sélectionnés : {len(self.playlist.tracks)}")
+
+		nombreAjoutes = len(morceauxAjoutes)
 		message = str(nombreAjoutes) + " morceau(x) ajouté(s)."
 		if nombreErreurs > 0:
 			message += "\n" + str(nombreErreurs) + " fichier(s) n'ont pas pu être lus."
-
 		messagebox.showinfo("Ajout des morceaux", message)
 
+
 	def choose_folder(self):
-		"""
-		@brief Ajoute les morceaux d'un dossier et de ses sous-dossiers.
-		"""
+		"""@brief Ajoute les morceaux d'un dossier et de ses sous-dossiers."""
 		cheminDossier = filedialog.askdirectory(title="Choisir un dossier de musique")
 
-		if cheminDossier == "":
+		if not cheminDossier:
 			return
 
-		# Recherche des fichiers MP3 et FLAC par le service existant.
+		# Le service explore les sous-dossiers et filtre les MP3 et FLAC.
 		try:
 			fichiersAudio = self.library_service.find_audio_files(cheminDossier)
 		except ValueError as erreur:
 			messagebox.showwarning("Dossier inaccessible", str(erreur))
 			return
 
-		if len(fichiersAudio) == 0:
+		if not fichiersAudio:
 			messagebox.showinfo("Aucun morceau", "Aucun fichier MP3 ou FLAC reconnu dans ce dossier.")
 			return
 
-		nombreAjoutes = 0
-		nombreErreurs = 0
+		morceauxAjoutes, nombreErreurs = self.add_tracks(self.library_service, self.playlist, fichiersAudio)
+		dossier = Path(cheminDossier)
 
-		# Position du début du chemin relatif, commune à tous les morceaux.
-		debutChemin = len(cheminDossier)
-		if cheminDossier[-1] != "/":
-			debutChemin += 1
+		# Le chemin relatif permet de voir dans quel sous-dossier se trouve chaque morceau.
+		for morceau in morceauxAjoutes:
+			cheminRelatif = str(Path(morceau.file_path).relative_to(dossier))
+			self.morceaux_list.insert(tk.END, cheminRelatif)
 
-		# Ajout des morceaux en conservant ceux déjà sélectionnés.
-		for cheminFichier in fichiersAudio:
-			try:
-				morceau = self.library_service.add_track_to_playlist(self.playlist, cheminFichier)
-			except ValueError:
-				nombreErreurs += 1
-			else:
-				# Affichage du chemin relatif au dossier choisi.
-				cheminRelatif = str(morceau.file_path)[debutChemin:]
-				self.morceaux_list.insert(tk.END, cheminRelatif)
-				nombreAjoutes += 1
+		self.compteur_label.config(text=f"Morceaux sélectionnés : {len(self.playlist.tracks)}")
 
+		nombreAjoutes = len(morceauxAjoutes)
 		message = str(nombreAjoutes) + " morceau(x) ajouté(s)."
-
 		if nombreErreurs > 0:
 			message += "\n" + str(nombreErreurs) + " fichier(s) n'ont pas pu être lus."
-
 		messagebox.showinfo("Ajout du dossier", message)
 
+
 	def create_playlist(self):
-		"""
-		@brief Vérifie le nom et valide la playlist.
-		"""
+		"""@brief Vérifie le nom et valide la playlist."""
+
+		# Un nom composé uniquement d'espaces est traité comme un nom vide.
 		nomPlaylist = self.nom_var.get().strip()
 
-		if nomPlaylist == "":
+		if not nomPlaylist:
 			messagebox.showwarning("Nom manquant", "Saisissez un nom pour la playlist.")
 			return
 
 		self.playlist.name = nomPlaylist
 		self.on_playlist_created(self.playlist)
+
+
+	@staticmethod
+	def show_rename_dialog(fenetre, playlist, on_rename):
+		"""
+		@brief Ouvre la fenêtre de renommage avec le nom actuel.
+
+		@param fenetre Fenêtre parente.
+		@param playlist Playlist à renommer.
+		@param on_rename Action appelée après validation du nom.
+		"""
+		fenetreNom = tk.Toplevel(fenetre)
+		fenetreNom.title("Renommer la playlist")
+
+		nomVar = tk.StringVar(master=fenetreNom)
+		nomVar.set(playlist.name)
+
+		labelNom = tk.Label(fenetreNom, text="Nouveau nom de la playlist")
+		labelNom.pack(padx=15, pady=10)
+
+		champNom = tk.Entry(fenetreNom, textvariable=nomVar, width=35)
+		champNom.pack(padx=15, pady=5)
+
+		cadreValidation = tk.Frame(fenetreNom)
+		cadreValidation.pack(padx=15, pady=10)
+
+		boutonValider = tk.Button(cadreValidation, text="Valider",command=lambda: PlaylistDialog.valider_nom(nomVar, fenetreNom, playlist, on_rename))
+		boutonValider.pack(side=tk.LEFT, padx=5)
+
+		boutonAnnuler = tk.Button(cadreValidation, text="Annuler", command=fenetreNom.destroy)
+		boutonAnnuler.pack(side=tk.LEFT, padx=5)
+
+		# Attend que la fenêtre soit visible avant de lui réserver les clics.
+		fenetreNom.wait_visibility()
+		fenetreNom.grab_set()
+
+
+	@staticmethod
+	def valider_nom(nomVar, fenetreNom, playlist, on_rename):
+		"""
+		@brief Vérifie le nouveau nom avant de le transmettre.
+
+		@param nomVar Variable qui contient le nom saisi.
+		@param fenetreNom Fenêtre de renommage.
+		@param playlist Playlist à renommer.
+		@param on_rename Action appelée avec la playlist et le nouveau nom.
+		"""
+		nouveauNom = nomVar.get().strip()
+
+		# En cas de nom vide, la fenêtre reste ouverte pour corriger la saisie.
+		if not nouveauNom:
+			messagebox.showwarning("Nom manquant", "Saisissez un nom pour la playlist.", parent=fenetreNom)
+			return
+
+		on_rename(playlist, nouveauNom)
+		fenetreNom.destroy()
