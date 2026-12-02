@@ -1,35 +1,41 @@
 """
-@brief Affiche le message de bienvenue et le menu d’ouverture.
+@brief Affiche le titre de la bibliothèque et construit le menu Ouvrir.
 """
 
 import tkinter as tk
 
 
 class HomeView:
-	"""@brief Regroupe le message de bienvenue et le menu d’ouverture."""
+	"""@brief Construit les éléments de l'accueil."""
 
-	def __init__(self, cadreAccueil, on_open_folder, on_open_file, on_load_playlist):
+	def __init__(self, cadreAccueil):
 		"""
-		@brief Crée le message de bienvenue et le menu d'ouverture.
-		@param cadreAccueil Cadre contenant la page d'accueil.
-		@param on_open_folder Action d'ouverture d'un dossier.
-		@param on_open_file Action d'ouverture de morceaux.
-		@param on_load_playlist Action d'ouverture d'une playlist.
+		@brief Affiche le titre de l'accueil.
+
+		@param cadreAccueil Cadre qui contient le titre.
 		"""
-		self.titre_label = tk.Label(cadreAccueil, text="Bienvenue dans votre bibliothèque musicale", font=("Arial", 18, "bold"), bg="#ffffff", fg="#1e293b", wraplength=700)
-		self.titre_label.pack(padx=20, pady=10)
+		titre = tk.Label(cadreAccueil, text="Bibliothèque musicale", font=("Arial", 18, "bold"), bg="#f1f5f9", fg="#1e293b", wraplength=700)
+		titre.pack(side=tk.LEFT, padx=20, pady=10)
 
-		self.question_label = tk.Label(cadreAccueil, text="Que souhaitez-vous faire ?", font=("Arial", 14), bg="#ffffff", fg="#475569")
-		self.question_label.pack(pady=5)
 
-		self.cadreOuverture = tk.Frame(cadreAccueil, bg="#ffffff")
-		self.cadreOuverture.pack(pady=5)
+	def creer_menu_ouverture(self, cadreTitre, on_open_folder, on_open_file, on_load_playlist):
+		"""
+		@brief Crée le menu Ouvrir à droite du titre de la liste.
 
-		# Menu permettant d'ouvrir un dossier, des morceaux ou une playlist.
-		self.ouvrir_button = tk.Menubutton(self.cadreOuverture, text="Ouvrir", relief=tk.RAISED, width=28)
-		self.ouvrir_button.pack(pady=5)
-		self.menuOuverture = tk.Menu(self.ouvrir_button, tearoff=False)
-		self.menuOuverture.add_command(label="Un dossier de musique", command=on_open_folder)
-		self.menuOuverture.add_command(label="Des morceaux", command=on_open_file)
-		self.menuOuverture.add_command(label="Une playlist", command=on_load_playlist)
-		self.ouvrir_button.config(menu=self.menuOuverture)
+		@param cadreTitre Cadre qui contient le titre de la liste des morceaux.
+		@param on_open_folder Action qui ouvre un dossier.
+		@param on_open_file Action qui ouvre des fichiers audio.
+		@param on_load_playlist Action qui ouvre une playlist enregistrée.
+		"""
+		cadreOuverture = tk.Frame(cadreTitre, bg="#ffffff")
+		cadreOuverture.pack(side=tk.RIGHT, padx=20, pady=10)
+
+		boutonOuvrir = tk.Menubutton(cadreOuverture, text="Ouvrir", relief=tk.RAISED)
+		boutonOuvrir.pack(pady=5)
+
+		# Chaque option appelle l'action fournie par la fenêtre principale.
+		menuOuverture = tk.Menu(boutonOuvrir, tearoff=False)
+		menuOuverture.add_command(label="Un dossier de musique", command=on_open_folder)
+		menuOuverture.add_command(label="Des morceaux", command=on_open_file)
+		menuOuverture.add_command(label="Une playlist", command=on_load_playlist)
+		boutonOuvrir.config(menu=menuOuverture)

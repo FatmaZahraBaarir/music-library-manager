@@ -9,45 +9,83 @@ class Sidebar:
 	@brief Regroupe les boutons et la zone des playlists.
 	"""
 
-	def __init__(self, cadreMenu, on_create_playlist, on_home):
+	def __init__(self, cadreMenu, on_create_playlist, on_home, on_create_default_playlist):
 		"""
-		@brief Crée les éléments du menu.
+		@brief Construit le menu de gauche.
 
-		@param cadreMenu Cadre du menu à gauche.
+		@param cadreMenu Cadre qui contient le menu.
 		@type cadreMenu tkinter.Frame
-		@param on_create_playlist Méthode qui affiche le formulaire de création d'une playlist.
-		@param on_home Méthode qui affiche la page de bienvenue.
+		@param on_create_playlist Action qui ouvre le formulaire de création.
+		@param on_home Action qui affiche la bibliothèque.
+		@param on_create_default_playlist Action qui génère la playlist par défaut.
 		"""
-		# Titre du menu.
-		self.menu_title = tk.Label(cadreMenu, text="Ma bibliothèque", bg="#f1f5f9", fg="#1e293b", font=("Arial", 16))
-		self.menu_title.pack(padx=15, pady=20)
+		# La couleur du cadre met en évidence la vue active.
+		self.cadreAccueil = tk.Frame(cadreMenu, bg="#dbe5f2")
+		self.cadreAccueil.pack(anchor=tk.W, padx=15, pady=5)
 
-		# Cadre permettant de mettre en évidence la page d'accueil.
-		self.cadreAccueil = tk.Frame(cadreMenu, bg="#f1f5f9")
-		self.cadreAccueil.pack(padx=15, pady=5)
-
-		self.home_button = tk.Button(self.cadreAccueil, text="Accueil", command=on_home)
+		self.home_button = tk.Button(self.cadreAccueil, text="Bibliothèque", command=on_home)
 		self.home_button.pack(padx=3, pady=3)
 
-		# Bouton de recherche, pas encore relié à une action.
-		self.search_button = tk.Button(cadreMenu, text="Recherche - À venir")
-		self.search_button.pack(padx=15, pady=5)
+		self.playlists_label = tk.Label(cadreMenu, text="Mes playlists", bg="#dbe5f2", fg="#1e293b", font=("Arial", 12))
+		self.playlists_label.pack(anchor=tk.W, padx=15, pady=20)
 
-		# Cadre permettant de mettre en évidence le formulaire de création.
-		self.cadreCreation = tk.Frame(cadreMenu, bg="#f1f5f9")
-		self.cadreCreation.pack(padx=15, pady=5)
+		# Ce cadre sert aussi à mettre en évidence le formulaire de création.
+		self.cadreCreation = tk.Frame(cadreMenu, bg="#dbe5f2")
+		self.cadreCreation.pack(anchor=tk.W, padx=15, pady=5)
 
-		self.create_playlist_button = tk.Button(self.cadreCreation, text="Créer une playlist",command=on_create_playlist)
+		self.create_playlist_button = tk.Button(self.cadreCreation, text="+ Nouvelle playlist",command=on_create_playlist)
 		self.create_playlist_button.pack(padx=3, pady=3)
 
-		# Zone réservée aux playlists.
-		self.playlists_label = tk.Label(cadreMenu, text="Mes playlists", bg="#f1f5f9", fg="#1e293b", font=("Arial", 12))
-		self.playlists_label.pack(padx=15, pady=20)
+		self.default_playlist_button = tk.Button(cadreMenu, text="Générer la playlist par défaut",command=on_create_default_playlist)
+		self.default_playlist_button.pack(anchor=tk.W, padx=15, pady=5)
 
-		# Cadre contenant les boutons des playlists.
-		self.cadrePlaylists = tk.Frame(cadreMenu, bg="#f1f5f9")
-		self.cadrePlaylists.pack(padx=15, pady=5)
+		# Les boutons sont ajoutés à ce cadre quand une playlist est créée ou ouverte.
+		self.cadrePlaylists = tk.Frame(cadreMenu, bg="#dbe5f2")
+		self.cadrePlaylists.pack(anchor=tk.W, padx=15, pady=5)
+		self.boutonsPlaylists = []
 
-		# Message affiché tant qu'aucune playlist n'est ouverte ou créée.
-		self.empty_playlists_label = tk.Label(cadreMenu, text="Aucune playlist", bg="#f1f5f9", fg="#475569")
-		self.empty_playlists_label.pack(padx=15, pady=5)
+		self.empty_playlists_label = tk.Label(cadreMenu, text="Aucune playlist", bg="#dbe5f2", fg="#475569")
+		self.empty_playlists_label.pack(anchor=tk.W, padx=15, pady=5)
+
+	def add_playlist_button(self, playlist, on_open_playlist):
+		"""
+		@brief Ajoute au menu un bouton pour ouvrir la playlist.
+
+		@param playlist Playlist associée au bouton.
+		@param on_open_playlist Action appelée au clic.
+		"""
+		self.empty_playlists_label.config(text="")
+
+		cadreBouton = tk.Frame(self.cadrePlaylists, bg="#f1f5f9")
+		cadreBouton.pack(anchor=tk.W, pady=5)
+
+		bouton = tk.Button(cadreBouton, text=playlist.name, command=lambda: on_open_playlist(playlist))
+		bouton.pack(padx=3, pady=3)
+
+		# Le cadre sert à la surbrillance et le bouton est mis à jour au renommage.
+		self.boutonsPlaylists.append((playlist, cadreBouton, bouton))
+
+
+	def update_navigation(self, vue, playlist=None):
+		"""
+		@brief Met en évidence le bouton de la vue active.
+
+		@param vue Vue affichée, parmi accueil, creation et playlist.
+		@param playlist Playlist affichée, ou None pour les autres vues.
+		"""
+		# Retire la surbrillance de la vue précédente.
+		self.cadreAccueil.config(bg="#f1f5f9")
+		self.cadreCreation.config(bg="#f1f5f9")
+
+		for _, cadreBouton, _ in self.boutonsPlaylists:
+			cadreBouton.config(bg="#f1f5f9")
+
+		# Met en évidence le cadre qui correspond à la vue affichée.
+		if vue == "accueil":
+			self.cadreAccueil.config(bg="#94a3b8")
+		elif vue == "creation":
+			self.cadreCreation.config(bg="#94a3b8")
+		elif vue == "playlist":
+			for playlistAssociee, cadreBouton, _ in self.boutonsPlaylists:
+				if playlistAssociee is playlist:
+					cadreBouton.config(bg="#94a3b8")
