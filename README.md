@@ -20,6 +20,7 @@ L'application permet de gérer une bibliothèque musicale composée de fichiers 
 
 - exploration récursive d'un dossier ;
 - détection des fichiers MP3 et FLAC par extension et type MIME ;
+- reconnaissance des MP3 et FLAC sans extension grâce au type MIME ; une extension présente doit correspondre au format ;
 - lecture et modification des métadonnées ;
 - création des objets `Track`, `Playlist`, `Metadata` et `Cover` ;
 - sauvegarde d'une playlist au format XSPF ;

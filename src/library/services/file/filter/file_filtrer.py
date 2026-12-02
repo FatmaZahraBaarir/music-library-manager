@@ -7,7 +7,8 @@ class FileFiltrer:
 	@brief Vérifie l'extension et le type MIME des fichiers MP3 et FLAC.
 
 	Cette classe ne lit pas les métadonnées. Un résultat True indique que
-	l'extension et le type MIME correspondent, pas que le fichier est intact.
+	le type MIME correspond et que l'extension est correcte ou absente,
+	pas que le fichier est intact.
 	"""
 
 	@staticmethod
@@ -37,7 +38,7 @@ class FileFiltrer:
 	@staticmethod
 	def is_mp3_file(file_path):
 		"""
-		@brief Vérifie qu'un fichier possède l'extension et le MIME MP3.
+		@brief Vérifie le MIME MP3 et accepte une extension MP3 ou absente.
 
 		@param file_path Chemin du fichier à vérifier.
 		@type file_path str ou pathlib.Path
@@ -51,7 +52,7 @@ class FileFiltrer:
 					return False
 
 			extension = path.suffix.lower()
-			if not FileFiltrer.has_mp3_extension(extension):
+			if extension and not FileFiltrer.has_mp3_extension(extension):
 					return False
 
 			mime_type = magic.from_file(str(path), mime=True)
@@ -62,7 +63,7 @@ class FileFiltrer:
 	@staticmethod
 	def is_flac_file(file_path):
 		"""
-		@brief Vérifie qu'un fichier possède l'extension et le MIME FLAC.
+		@brief Vérifie le MIME FLAC et accepte une extension FLAC ou absente.
 
 		@param file_path Chemin du fichier à vérifier.
 		@type file_path str ou pathlib.Path
@@ -76,7 +77,7 @@ class FileFiltrer:
 					return False
 
 			extension = path.suffix.lower()
-			if not FileFiltrer.has_flac_extension(extension):
+			if extension and not FileFiltrer.has_flac_extension(extension):
 					return False
 
 			mime_type = magic.from_file(str(path), mime=True)

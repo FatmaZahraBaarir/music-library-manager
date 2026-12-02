@@ -11,6 +11,7 @@ venv/
 TODO-ENZO.md
 
 # Fichiers audio utilisés uniquement pour les tests locaux
+/demo/
 src/tests-auto/fixtures/audio/*.mp3
 src/tests-auto/fixtures/audio/*.flac
 

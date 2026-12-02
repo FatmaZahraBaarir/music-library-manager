@@ -1,4 +1,5 @@
 import argparse
+import select
 import sys
 import time
 from pathlib import Path
@@ -51,7 +52,7 @@ def create_parser():
 		"-p",
 		"--play",
 		metavar="FICHIER",
-		help="lit un fichier audio",
+		help="lit un fichier MP3, FLAC ou une playlist XSPF",
 	)
 	parser.add_argument("--title", metavar="TITRE", help="modifie le titre avec -f")
 	parser.add_argument("--artist", metavar="ARTISTE", help="modifie l'artiste avec -f")
@@ -96,6 +97,9 @@ def parse_arguments(arguments=None):
 	if args.output and not args.directory:
 		parser.error("-o/--output doit être utilisé avec -d/--directory")
 
+	if args.output and Path(args.output).suffix.lower() != ".xspf":
+		parser.error("Le fichier de sortie doit avoir l'extension .xspf")
+
 	if has_metadata_update(args) and not args.file:
 		parser.error("les options de métadonnées doivent être utilisées avec -f/--file")
 
@@ -127,6 +131,51 @@ def process_directory(args, library_service):
 	return 0
 
 
+def format_duration(duration_seconds):
+	"""Formate une durée en MM:SS ou HH:MM:SS."""
+	if duration_seconds is None:
+		return "Non renseignée"
+
+	total_seconds = int(duration_seconds)
+	hours, remaining_seconds = divmod(total_seconds, 3600)
+	minutes, seconds = divmod(remaining_seconds, 60)
+
+	if hours > 0:
+		return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+	return f"{minutes:02d}:{seconds:02d}"
+
+
+def display_metadata(heading, metadata):
+	"""Affiche un bloc de métadonnées avec les valeurs absentes explicitées."""
+	if heading:
+		print(f"{heading} :")
+
+	title = metadata.title or "Non renseigné"
+	artist = metadata.artist or "Non renseigné"
+	album_title = metadata.album_title or "Non renseigné"
+	track_number = metadata.track_number or "Non renseigné"
+	year = metadata.year or "Non renseigné"
+
+	print(f"Titre : {title}")
+	print(f"Artiste : {artist}")
+	print(f"Album : {album_title}")
+	print(f"Piste : {track_number}")
+	print(f"Année : {year}")
+
+
+def confirm_metadata_update():
+	"""Demande une confirmation explicite avant l'écriture des métadonnées."""
+	try:
+		answer = input(
+			"Confirmer l'écriture des métadonnées (Entrée = non) ? (o/n) "
+		)
+	except EOFError:
+		return False
+
+	return answer.strip().lower() in ("o", "oui")
+
+
 def process_file(args, library_service):
 	"""
 	@brief Lit et affiche les métadonnées du fichier audio demandé.
@@ -138,47 +187,78 @@ def process_file(args, library_service):
 	@return Code de succès du traitement.
 	@rtype int
 	"""
-	if has_metadata_update(args):
-		metadata = library_service.update_metadata_from_text(
-			file_path=args.file,
-			title_text=args.title,
-			artist_text=args.artist,
-			album_title_text=args.album,
-			track_number_text=args.track_number,
-			year_text=args.year,
-		)
-		print("Métadonnées modifiées et relues avec succès.")
-	else:
-		# Utilise le service commun au CLI et à la GUI pour lire le fichier
-		metadata = library_service.read_metadata(args.file)
-
-	# Remplace les informations absentes par un message lisible
-	title = metadata.title or "Non renseigné"
-	artist = metadata.artist or "Non renseigné"
-	album_title = metadata.album_title or "Non renseigné"
-	track_number = metadata.track_number or "Non renseigné"
-	year = metadata.year or "Non renseigné"
-
+	track = library_service.read_track(args.file)
+	duration = format_duration(track.duration_seconds)
 	print(f"Fichier : {args.file}")
-	print(f"Titre : {title}")
-	print(f"Artiste : {artist}")
-	print(f"Album : {album_title}")
-	print(f"Piste : {track_number}")
-	print(f"Année : {year}")
+
+	if has_metadata_update(args):
+		display_metadata("Avant modification", track.metadata)
+		if not confirm_metadata_update():
+			print("Modification annulée. Aucun changement effectué.")
+		else:
+			metadata = library_service.update_metadata_from_text(
+				file_path=args.file,
+				title_text=args.title,
+				artist_text=args.artist,
+				album_title_text=args.album,
+				track_number_text=args.track_number,
+				year_text=args.year,
+			)
+			print("Métadonnées modifiées et relues avec succès.")
+			display_metadata("Après modification", metadata)
+	else:
+		display_metadata(None, track.metadata)
+
+	print(f"Durée : {duration}")
 
 	return 0
 
 
+def read_command():
+	"""Retourne une commande validée par Entrée sans bloquer, sinon None."""
+	if not sys.stdin.isatty():
+		return None
+
+	ready_streams, _, _ = select.select([sys.stdin], [], [], 0)
+	return sys.stdin.readline().strip().lower() if ready_streams else None
+
+
 def process_play(args, library_service):
-	"""Démarre un fichier audio et garde le CLI actif jusqu'à sa fin."""
+	"""Démarre un morceau ou une playlist et garde le CLI actif."""
 	file_path = args.play
+	is_playlist = Path(file_path).suffix.lower() == ".xspf"
+	is_paused = False
 
 	try:
-		library_service.play_track(file_path)
-		print(f"Lecture en cours : {file_path}")
+		if is_playlist:
+			playlist = library_service.load_playlist(file_path)
+			library_service.play_playlist(playlist)
+			print(f"Lecture de la playlist : {file_path}")
+		else:
+			library_service.play_track(file_path)
+			print(f"Lecture en cours : {file_path}")
+		print("Tapez q puis Entrée pour arrêter, k puis Entrée pour pause/reprise.")
 
 		# Vérifie si le morceau est encore en cours
-		while library_service.is_playing():
+		while is_paused or is_playlist or library_service.is_playing():
+			command = read_command()
+			if command == "q":
+				library_service.stop_playback()
+				print("Lecture arrêtée.")
+				return 0
+			if command == "k":
+				if is_paused:
+					library_service.resume_playback()
+					is_paused = False
+					print("Lecture reprise.")
+				else:
+					library_service.pause_playback()
+					is_paused = True
+					print("Lecture en pause.")
+			if is_playlist and not is_paused:
+				current_track = library_service.update_playlist_playback()
+				if current_track is None:
+					break
 			time.sleep(0.1)
 
 	except KeyboardInterrupt:
@@ -186,7 +266,10 @@ def process_play(args, library_service):
 		print("Lecture arrêtée.")
 		return 0
 
-	print("Lecture terminée.")
+	if is_playlist:
+		print("Lecture de la playlist terminée.")
+	else:
+		print("Lecture terminée.")
 	return 0
 
 
