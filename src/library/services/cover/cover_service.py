@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from pathlib import Path
 
 import magic
@@ -20,6 +22,8 @@ class CoverService:
 
 	ACCEPTED_MIME_TYPES = ("image/jpeg", "image/png")
 	MAX_COVER_SIZE = 10 * 1024 * 1024
+	MAX_FILE_NAME_PART_LENGTH = 60
+	COVER_FILE_EXTENSIONS = (".jpg", ".jpeg", ".png")
 	LOCAL_COVER_NAMES = (
 		"cover.jpg",
 		"cover.jpeg",
@@ -105,9 +109,49 @@ class CoverService:
 			is_validated=True,
 		)
 
-	def _find_saved_cover(self, directory_path):
-		"""@brief Cherche une image déjà enregistrée dans un dossier."""
-		for file_name in self.LOCAL_COVER_NAMES:
+	@classmethod
+	def _safe_file_name_part(cls, value):
+		"""@brief Transforme un texte en partie de nom de fichier sûre."""
+		if not isinstance(value, str) or not value.strip():
+			return None
+		normalized_value = unicodedata.normalize("NFKC", value).casefold()
+		safe_value = re.sub(r"[^\w-]+", "_", normalized_value).strip("_")
+		safe_value = safe_value[:cls.MAX_FILE_NAME_PART_LENGTH].rstrip("_")
+		return safe_value or None
+
+	@classmethod
+	def _album_cover_stem(cls, track):
+		"""@brief Construit le nom commun des pochettes d'un album."""
+		metadata = track.metadata
+		artist = metadata.artist
+		album_title = metadata.album_title
+
+		if track.album is not None:
+			if not isinstance(artist, str) or not artist.strip():
+				artist = track.album.artist
+			if not isinstance(album_title, str) or not album_title.strip():
+				album_title = track.album.title
+
+		safe_artist = cls._safe_file_name_part(artist)
+		safe_album_title = cls._safe_file_name_part(album_title)
+		if safe_artist is None or safe_album_title is None:
+			return None
+		return f"cover_{safe_artist}_{safe_album_title}"
+
+	def _saved_cover_names(self, track):
+		"""@brief Retourne les noms spécifiques puis les noms génériques acceptés."""
+		cover_stem = self._album_cover_stem(track)
+		album_cover_names = ()
+		if cover_stem is not None:
+			album_cover_names = tuple(
+				f"{cover_stem}{extension}"
+				for extension in self.COVER_FILE_EXTENSIONS
+			)
+		return album_cover_names + self.LOCAL_COVER_NAMES
+
+	def _find_saved_cover(self, track, directory_path):
+		"""@brief Cherche d'abord la pochette propre à l'album dans un dossier."""
+		for file_name in self._saved_cover_names(track):
 			cover_path = Path(directory_path) / file_name
 			if not cover_path.is_file():
 				continue
@@ -165,7 +209,7 @@ class CoverService:
 		if cache_key in self.local_cover_cache:
 			return self.local_cover_cache[cache_key]
 
-		cover = self._find_saved_cover(file_path.parent)
+		cover = self._find_saved_cover(track, file_path.parent)
 		if cover is None and track.format == AudioFormat.MP3:
 			cover = self._extract_mp3_cover(file_path)
 		if cover is None and track.format == AudioFormat.FLAC:
@@ -234,7 +278,16 @@ class CoverService:
 			raise ValueError("La pochette doit être confirmée avant sa sauvegarde.")
 
 		mime_type = self._validate_cover_data(cover.data)
-		output_path = file_path.parent / f"cover{self._cover_extension(mime_type)}"
+		cover_stem = self._album_cover_stem(track)
+		if cover_stem is None:
+			raise ValueError(
+				"L'artiste et le titre de l'album sont nécessaires pour "
+				"nommer la pochette."
+			)
+		output_path = (
+			file_path.parent
+			/ f"{cover_stem}{self._cover_extension(mime_type)}"
+		)
 		data = bytes(cover.data)
 		if output_path.exists():
 			if output_path.is_file() and output_path.read_bytes() == data:

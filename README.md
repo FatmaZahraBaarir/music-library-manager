@@ -42,7 +42,7 @@ L'application permet de gérer une bibliothèque musicale composée de fichiers 
 - cache mémoire des albums et accès commun via `LibraryService` ;
 - recherche d'une pochette dans le dossier ou dans les tags MP3/FLAC ;
 - téléchargement d'une candidate avec Cover Art Archive ;
-- validation JPEG/PNG, cache et sauvegarde via `LibraryService` ;
+- validation JPEG/PNG, cache et sauvegarde avec un nom propre à chaque album via `LibraryService` ;
 - première structure de l'interface graphique ;
 - tests automatiques.
 
