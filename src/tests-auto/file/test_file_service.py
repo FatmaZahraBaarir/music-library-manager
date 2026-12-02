@@ -5,11 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Permet d'importer library quand ce fichier est lancé directement.
-DOSSIER_TESTS = os.path.dirname(os.path.abspath(__file__))
-DOSSIER_SRC = os.path.dirname(DOSSIER_TESTS)
-if DOSSIER_SRC not in sys.path:
-    sys.path.insert(0, DOSSIER_SRC)
+# Rend le package library accessible, même sans définir PYTHONPATH.
+SRC_DIRECTORY = Path(__file__).resolve().parents[2]
+if str(SRC_DIRECTORY) not in sys.path:
+	sys.path.insert(0, str(SRC_DIRECTORY))
 
 from library.services.file.file_service import FileService
 from library.services.metadata.metadata_service import MetadataService
