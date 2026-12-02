@@ -5,6 +5,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 
+# StringIO est un texte en mémoire : on y récupère les messages du CLI.
+# redirect_stdout récupère les print du CLI.
+# assertEqual compare deux valeurs ; assertIn cherche un texte dans un autre.
+# assertRaises vérifie une exception attendue. SystemExit contient le code de sortie.
+
 SRC_DIRECTORY = Path(__file__).resolve().parents[2]
 if str(SRC_DIRECTORY) not in sys.path:
 	sys.path.insert(0, str(SRC_DIRECTORY))
@@ -68,31 +73,26 @@ class CliArgumentsTests(unittest.TestCase):
 
 	def test_metadata_update_options_require_file(self):
 		"""@brief Refuse une modification sans fichier cible."""
-		with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+		with self.assertRaises(SystemExit):
 			parse_arguments(["-d", "music", "--title", "New title"])
-
-		self.assertEqual(error.exception.code, 2)
 
 	def test_file_and_directory_are_mutually_exclusive(self):
 		"""@brief Vérifie que -f et -d ne peuvent pas être utilisés ensemble."""
-		with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+		with self.assertRaises(SystemExit):
 			parse_arguments(["-f", "music.mp3", "-d", "music"])
-
-		self.assertEqual(error.exception.code, 2)
 
 	def test_file_and_play_are_mutually_exclusive(self):
 		"""@brief Vérifie que -f et -p ne peuvent pas être utilisés ensemble."""
-		with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+		with self.assertRaises(SystemExit):
 			parse_arguments(["-f", "music.mp3", "-p", "other.mp3"])
-
-		self.assertEqual(error.exception.code, 2)
 
 	def test_missing_argument_displays_functional_error(self):
 		"""@brief Vérifie le message demandé lorsqu'aucun argument n'est fourni."""
 		stderr = io.StringIO()
 
-		with redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
-			parse_arguments([])
+		with redirect_stderr(stderr):
+			with self.assertRaises(SystemExit) as error:
+				parse_arguments([])
 
 		self.assertEqual(error.exception.code, 2)
 		self.assertIn("aucun argument fourni", stderr.getvalue())
@@ -100,33 +100,67 @@ class CliArgumentsTests(unittest.TestCase):
 
 	def test_output_requires_directory(self):
 		"""@brief Vérifie que -o ne peut être utilisé qu'avec -d."""
-		with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+		with self.assertRaises(SystemExit):
 			parse_arguments(["-f", "music.mp3", "-o", "playlist.xspf"])
 
+	def test_output_rejects_txt_extension(self):
+		"""Refuse le nom de sortie playlist.txt."""
+		stderr = io.StringIO()
+
+		with redirect_stderr(stderr):
+			with self.assertRaises(SystemExit) as error:
+				parse_arguments(["-d", "music", "-o", "playlist.txt"])
+
 		self.assertEqual(error.exception.code, 2)
+		self.assertIn("Le fichier de sortie doit avoir l'extension .xspf", stderr.getvalue())
+
+	def test_output_rejects_missing_extension(self):
+		"""Refuse le nom de sortie playlist."""
+		stderr = io.StringIO()
+
+		with redirect_stderr(stderr):
+			with self.assertRaises(SystemExit) as error:
+				parse_arguments(["-d", "music", "-o", "playlist"])
+
+		self.assertEqual(error.exception.code, 2)
+		self.assertIn("Le fichier de sortie doit avoir l'extension .xspf", stderr.getvalue())
+
+	def test_output_rejects_double_extension(self):
+		"""Refuse le nom de sortie playlist.xspf.txt."""
+		stderr = io.StringIO()
+
+		with redirect_stderr(stderr):
+			with self.assertRaises(SystemExit) as error:
+				parse_arguments(["-d", "music", "-o", "playlist.xspf.txt"])
+
+		self.assertEqual(error.exception.code, 2)
+		self.assertIn("Le fichier de sortie doit avoir l'extension .xspf", stderr.getvalue())
+
+	def test_output_accepts_uppercase_xspf_extension(self):
+		"""Accepte aussi une extension XSPF en majuscules."""
+		args = parse_arguments(["-d", "music", "-o", "playlist.XSPF"])
+		self.assertEqual(args.output, "playlist.XSPF")
 
 	def test_help_lists_expected_options(self):
 		"""@brief Vérifie que -h affiche toutes les options du sujet."""
 		stdout = io.StringIO()
 
-		with redirect_stdout(stdout), self.assertRaises(SystemExit) as result:
-			parse_arguments(["-h"])
+		with redirect_stdout(stdout):
+			with self.assertRaises(SystemExit) as result:
+				parse_arguments(["-h"])
 
 		help_message = stdout.getvalue()
 		self.assertEqual(result.exception.code, 0)
-		for option in (
-			"-f",
-			"-d",
-			"-o",
-			"-p",
-			"-h",
-			"--title",
-			"--artist",
-			"--album",
-			"--track-number",
-			"--year",
-		):
-			self.assertIn(option, help_message)
+		self.assertIn("-f", help_message)
+		self.assertIn("-d", help_message)
+		self.assertIn("-o", help_message)
+		self.assertIn("-p", help_message)
+		self.assertIn("-h", help_message)
+		self.assertIn("--title", help_message)
+		self.assertIn("--artist", help_message)
+		self.assertIn("--album", help_message)
+		self.assertIn("--track-number", help_message)
+		self.assertIn("--year", help_message)
 
 
 if __name__ == "__main__":

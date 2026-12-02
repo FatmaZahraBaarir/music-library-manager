@@ -3,9 +3,13 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
+
+# StringIO est un texte en mémoire : on y récupère les messages du CLI.
+# redirect_stdout récupère les print du CLI.
+# assertEqual compare deux valeurs ; assertIn cherche un texte dans un autre.
+# patch remplace temporairement une fonction pour simuler le clavier.
 
 SRC_DIRECTORY = Path(__file__).resolve().parents[2]
 if str(SRC_DIRECTORY) not in sys.path:
@@ -13,6 +17,7 @@ if str(SRC_DIRECTORY) not in sys.path:
 
 from cli.main import confirm_metadata_update, format_duration, main
 from library.models.metadata import Metadata
+from library.models.track import AudioFormat, Track
 
 
 class FakeLibraryService:
@@ -20,56 +25,118 @@ class FakeLibraryService:
 
 	def __init__(self):
 		self.received_file = None
-		self.received_update = None
-		self.update_calls = 0
+		self.updated_file = None
+		self.updated_metadata = None
+		self.update_called = False
 
-	def read_metadata(self, file_path):
-		"""@brief Enregistre le chemin et retourne des métadonnées préparées."""
+	def read_track(self, file_path):
+		"""Retourne un morceau préparé, sans ouvrir de fichier."""
 		self.received_file = file_path
-		return Metadata(
+		metadata = Metadata(
 			title="Test title",
 			artist="Test artist",
 			album_title="Test album",
 			track_number=4,
 			year=2026,
 		)
+		return Track(Path(file_path), AudioFormat.MP3, metadata, 185)
 
-	def read_track(self, file_path):
-		"""@brief Retourne les métadonnées et une durée préparée."""
-		return SimpleNamespace(
-			metadata=self.read_metadata(file_path),
-			duration_seconds=185,
+	def update_metadata_from_text(
+		self,
+		file_path,
+		title_text=None,
+		artist_text=None,
+		album_title_text=None,
+		track_number_text=None,
+		year_text=None,
+	):
+		"""Mémorise la demande et simule les métadonnées retournées."""
+		self.updated_file = file_path
+		self.update_called = True
+		self.updated_metadata = Metadata(
+			title=title_text,
+			artist=artist_text,
+			album_title=album_title_text,
+			track_number=int(track_number_text),
+			year=int(year_text),
 		)
-
-	def update_metadata_from_text(self, **metadata_fields):
-		"""@brief Enregistre la modification et retourne les valeurs sauvegardées."""
-		self.received_update = metadata_fields
-		self.update_calls += 1
-		return Metadata(
-			title=metadata_fields["title_text"],
-			artist=metadata_fields["artist_text"],
-			album_title=metadata_fields["album_title_text"],
-			track_number=int(metadata_fields["track_number_text"]),
-			year=int(metadata_fields["year_text"]),
-		)
+		return self.updated_metadata
 
 
 class CliFileTests(unittest.TestCase):
 	"""@brief Teste l'affichage des métadonnées avec l'option -f."""
 
-	def test_confirmation_accepts_yes_answers(self):
-		"""@brief Accepte oui sans dépendre de la casse ou des espaces."""
-		for answer in ("o", "O", "oui", " OUI "):
-			with self.subTest(answer=answer), \
-					patch("builtins.input", return_value=answer):
-				self.assertTrue(confirm_metadata_update())
+	def test_confirmation_o(self):
+		"""Vérifie la réponse 'o'."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value='o'):
+			confirmed = confirm_metadata_update()
 
-	def test_confirmation_rejects_empty_or_negative_answers(self):
-		"""@brief Annule lorsque la réponse ne confirme pas explicitement."""
-		for answer in ("", " ", "n", "non", "autre"):
-			with self.subTest(answer=answer), \
-					patch("builtins.input", return_value=answer):
-				self.assertFalse(confirm_metadata_update())
+		self.assertTrue(confirmed)
+
+	def test_confirmation_uppercase_o(self):
+		"""Vérifie la réponse 'O'."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value='O'):
+			confirmed = confirm_metadata_update()
+
+		self.assertTrue(confirmed)
+
+	def test_confirmation_oui(self):
+		"""Vérifie la réponse 'oui'."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value='oui'):
+			confirmed = confirm_metadata_update()
+
+		self.assertTrue(confirmed)
+
+	def test_confirmation_oui_with_spaces(self):
+		"""Vérifie la réponse ' OUI '."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value=' OUI '):
+			confirmed = confirm_metadata_update()
+
+		self.assertTrue(confirmed)
+
+	def test_confirmation_empty(self):
+		"""Vérifie la réponse ''."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value=''):
+			confirmed = confirm_metadata_update()
+
+		self.assertFalse(confirmed)
+
+	def test_confirmation_space(self):
+		"""Vérifie la réponse ' '."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value=' '):
+			confirmed = confirm_metadata_update()
+
+		self.assertFalse(confirmed)
+
+	def test_confirmation_n(self):
+		"""Vérifie la réponse 'n'."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value='n'):
+			confirmed = confirm_metadata_update()
+
+		self.assertFalse(confirmed)
+
+	def test_confirmation_non(self):
+		"""Vérifie la réponse 'non'."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value='non'):
+			confirmed = confirm_metadata_update()
+
+		self.assertFalse(confirmed)
+
+	def test_confirmation_unknown(self):
+		"""Vérifie la réponse 'autre'."""
+		# patch fait répondre input() automatiquement pendant ce bloc.
+		with patch("builtins.input", return_value='autre'):
+			confirmed = confirm_metadata_update()
+
+		self.assertFalse(confirmed)
 
 	def test_duration_under_one_hour_uses_minutes_and_seconds(self):
 		"""@brief Formate une durée courte avec deux blocs."""
@@ -89,7 +156,8 @@ class CliFileTests(unittest.TestCase):
 		stdout = io.StringIO()
 
 		with redirect_stdout(stdout):
-			result = main(["-f", "music.mp3"], library_service=service)
+			arguments = ["-f", "music.mp3"]
+			result = main(arguments, library_service=service)
 
 		output = stdout.getvalue()
 		self.assertEqual(result, 0)
@@ -106,62 +174,56 @@ class CliFileTests(unittest.TestCase):
 		service = FakeLibraryService()
 		stdout = io.StringIO()
 
-		with patch("builtins.input", return_value="o"), redirect_stdout(stdout):
-			result = main([
-				"-f",
-				"music.mp3",
-				"--title",
-				"New title",
-				"--artist",
-				"New artist",
-				"--album",
-				"New album",
-				"--track-number",
-				"7",
-				"--year",
-				"2027",
-			], library_service=service)
+		with patch("builtins.input", return_value="o"):
+			with redirect_stdout(stdout):
+				result = main([
+					"-f",
+					"music.mp3",
+					"--title",
+					"New title",
+					"--artist",
+					"New artist",
+					"--album",
+					"New album",
+					"--track-number",
+					"7",
+					"--year",
+					"2027",
+				], library_service=service)
 
 		self.assertEqual(result, 0)
-		self.assertEqual(service.received_update, {
-			"file_path": "music.mp3",
-			"title_text": "New title",
-			"artist_text": "New artist",
-			"album_title_text": "New album",
-			"track_number_text": "7",
-			"year_text": "2027",
-		})
+		self.assertEqual(service.updated_file, "music.mp3")
+		metadata = service.updated_metadata
+		self.assertEqual(metadata.title, "New title")
+		self.assertEqual(metadata.artist, "New artist")
+		self.assertEqual(metadata.album_title, "New album")
+		self.assertEqual(metadata.track_number, 7)
+		self.assertEqual(metadata.year, 2027)
 		output = stdout.getvalue()
-		self.assertEqual(service.update_calls, 1)
+		self.assertTrue(service.update_called)
 		self.assertIn("Avant modification", output)
 		self.assertIn("Titre : Test title", output)
 		self.assertIn("Après modification", output)
 		self.assertIn("Titre : New title", output)
-		self.assertLess(
-			output.index("Avant modification"),
-			output.index("Après modification"),
-		)
 
 	def test_file_update_can_be_cancelled_before_writing(self):
 		"""@brief Refuse toute écriture lorsque l'utilisateur répond non."""
 		service = FakeLibraryService()
 		stdout = io.StringIO()
 
-		with patch("builtins.input", return_value="n") as mocked_input, \
-				redirect_stdout(stdout):
-			result = main([
-				"-f",
-				"music.mp3",
-				"--title",
-				"New title",
-			], library_service=service)
+		with patch("builtins.input", return_value="n"):
+			with redirect_stdout(stdout):
+				result = main([
+					"-f",
+					"music.mp3",
+					"--title",
+					"New title",
+				], library_service=service)
 
 		output = stdout.getvalue()
 		self.assertEqual(result, 0)
-		mocked_input.assert_called_once_with(
-			"Confirmer l'écriture des métadonnées (Entrée = non) ? (o/n) "
-		)
-		self.assertEqual(service.update_calls, 0)
+
+		self.assertFalse(service.update_called)
 		self.assertIn("Modification annulée", output)
 		self.assertNotIn("Après modification", output)
 

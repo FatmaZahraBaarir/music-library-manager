@@ -5,6 +5,10 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 
+# StringIO est un texte en mémoire : on y récupère les messages du CLI.
+# redirect_stdout récupère les print du CLI.
+# assertEqual compare deux valeurs ; assertIn cherche un texte dans un autre.
+
 SRC_DIRECTORY = Path(__file__).resolve().parents[2]
 if str(SRC_DIRECTORY) not in sys.path:
 	sys.path.insert(0, str(SRC_DIRECTORY))
@@ -19,19 +23,21 @@ class FakeLibraryService:
 
 	def __init__(self, error=None):
 		self.error = error
-		self.received_data = None
+		self.received_directory = None
+		self.received_output = None
 
 	def create_playlist_from_directory(self, directory_path, output_path):
 		"""@brief Enregistre l'appel et retourne une playlist préparée."""
 		if self.error is not None:
 			raise self.error
 
-		self.received_data = (directory_path, output_path)
+		self.received_directory = directory_path
+		self.received_output = str(output_path)
 		tracks = [
 			Track(Path("music/a.mp3"), AudioFormat.MP3),
 			Track(Path("music/b.flac"), AudioFormat.FLAC),
 		]
-		return Playlist(output_path.stem, file_path=output_path, tracks=tracks)
+		return Playlist("Test", file_path=output_path, tracks=tracks)
 
 
 class CliDirectoryTests(unittest.TestCase):
@@ -43,13 +49,12 @@ class CliDirectoryTests(unittest.TestCase):
 		stdout = io.StringIO()
 
 		with redirect_stdout(stdout):
-			result = main(["-d", "music"], library_service=service)
+			arguments = ["-d", "music"]
+			result = main(arguments, library_service=service)
 
 		self.assertEqual(result, 0)
-		self.assertEqual(
-			service.received_data,
-			("music", Path("default_playlist.xspf")),
-		)
+		self.assertEqual(service.received_directory, "music")
+		self.assertEqual(service.received_output, "default_playlist.xspf")
 		self.assertIn("default_playlist.xspf", stdout.getvalue())
 		self.assertIn("2 morceau(x)", stdout.getvalue())
 		self.assertIn("music/a.mp3", stdout.getvalue())
@@ -67,10 +72,8 @@ class CliDirectoryTests(unittest.TestCase):
 			)
 
 		self.assertEqual(result, 0)
-		self.assertEqual(
-			service.received_data,
-			("music", Path("playlists/sport.xspf")),
-		)
+		self.assertEqual(service.received_directory, "music")
+		self.assertEqual(service.received_output, "playlists/sport.xspf")
 		self.assertIn("playlists/sport.xspf", stdout.getvalue())
 
 	def test_directory_error_has_no_traceback(self):
@@ -79,7 +82,8 @@ class CliDirectoryTests(unittest.TestCase):
 		stderr = io.StringIO()
 
 		with redirect_stderr(stderr):
-			result = main(["-d", "missing"], library_service=service)
+			arguments = ["-d", "missing"]
+			result = main(arguments, library_service=service)
 
 		self.assertEqual(result, 1)
 		self.assertIn("Erreur : Le dossier n'existe pas.", stderr.getvalue())
@@ -91,7 +95,8 @@ class CliDirectoryTests(unittest.TestCase):
 		stderr = io.StringIO()
 
 		with redirect_stderr(stderr):
-			result = main(["-d", "music"], library_service=service)
+			arguments = ["-d", "music"]
+			result = main(arguments, library_service=service)
 
 		self.assertEqual(result, 1)
 		self.assertIn("dépendance Python absente", stderr.getvalue())

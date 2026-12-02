@@ -97,6 +97,9 @@ def parse_arguments(arguments=None):
 	if args.output and not args.directory:
 		parser.error("-o/--output doit être utilisé avec -d/--directory")
 
+	if args.output and Path(args.output).suffix.lower() != ".xspf":
+		parser.error("Le fichier de sortie doit avoir l'extension .xspf")
+
 	if has_metadata_update(args) and not args.file:
 		parser.error("les options de métadonnées doivent être utilisées avec -f/--file")
 
