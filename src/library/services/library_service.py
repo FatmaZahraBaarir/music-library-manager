@@ -287,7 +287,7 @@ class LibraryService(LibraryInterface):
 		"""
 		@brief Valide un fichier audio puis l'ajoute à la fin d'une playlist.
 
-		Les doublons sont acceptés et l'ordre d'ajout est conservé.
+		Les fichiers déjà présents sont refusés et l'ordre d'ajout est conservé.
 
 		@param playlist Playlist à modifier.
 		@type playlist Playlist
@@ -295,8 +295,13 @@ class LibraryService(LibraryInterface):
 		@type file_path str ou pathlib.Path
 		@return Morceau ajouté à la playlist.
 		@rtype Track
-		@raise ValueError Si le fichier n'est pas un MP3 ou un FLAC valide.
+		@raise ValueError Si le fichier est déjà présent ou n'est pas un MP3 ou FLAC valide.
 		"""
+		chemin = Path(file_path).resolve()
+		for morceau in playlist.tracks:
+			if Path(morceau.file_path).resolve() == chemin:
+				raise ValueError("Ce morceau est déjà dans la playlist.")
+
 		# read_track vérifie le format avant de construire le morceau
 		track = self.read_track(file_path)
 		playlist.tracks.append(track)

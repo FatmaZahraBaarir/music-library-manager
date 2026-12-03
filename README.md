@@ -217,7 +217,7 @@ Il permet de :
 - `add_track_to_playlist` pour vérifier puis ajouter un MP3 ou un FLAC ;
 - `remove_track_from_playlist` pour retirer un morceau selon sa position.
 
-L'ordre d'ajout est conservé et les doublons sont autorisés.
+L'ordre d'ajout est conservé. Un fichier déjà présent dans la playlist ne peut pas être ajouté une deuxième fois.
 
 ## Choses à améliorer dans le futur
 

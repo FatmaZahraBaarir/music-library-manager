@@ -3,6 +3,7 @@
 """
 
 import tkinter as tk
+from tkinterdnd2 import DND_FILES
 
 class Sidebar:
 	"""
@@ -47,12 +48,13 @@ class Sidebar:
 		self.empty_playlists_label = tk.Label(cadreMenu, text="Aucune playlist", bg="#dbe5f2", fg="#475569")
 		self.empty_playlists_label.pack(anchor=tk.W, padx=15, pady=5)
 
-	def add_playlist_button(self, playlist, on_open_playlist):
+	def add_playlist_button(self, playlist, on_open_playlist, on_drop_files):
 		"""
 		@brief Ajoute au menu un bouton pour ouvrir la playlist.
 
 		@param playlist Playlist associée au bouton.
 		@param on_open_playlist Action appelée au clic.
+		@param on_drop_files Action appelée au dépôt de fichiers sur la playlist.
 		"""
 		self.empty_playlists_label.config(text="")
 
@@ -61,6 +63,8 @@ class Sidebar:
 
 		bouton = tk.Button(cadreBouton, text=playlist.name, command=lambda: on_open_playlist(playlist))
 		bouton.pack(padx=3, pady=3)
+		bouton.drop_target_register(DND_FILES)
+		bouton.dnd_bind("<<Drop>>", lambda event: on_drop_files(event, playlist))
 
 		# Le cadre sert à la surbrillance et le bouton est mis à jour au renommage.
 		self.boutonsPlaylists.append((playlist, cadreBouton, bouton))

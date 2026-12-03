@@ -34,6 +34,7 @@ class MainWindow:
 		# La liste affichée change quand l'utilisateur ouvre une playlist.
 		self.audio_files = []
 		self.selected_track = None
+		self.cheminGlisse = None
 
 		# Ces valeurs permettent de retrouver la bibliothèque au retour à l'accueil.
 		self.fichiersBibliotheque = []
@@ -247,18 +248,18 @@ class MainWindow:
 		self.cadreBibliotheque.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=15, pady=10)
 
 		self.library_view = LibraryView(self.cadreBibliotheque, self.on_file_selected)
-		if not accueil:
-			self.library_view.files_list.drop_target_register(DND_FILES)
-			self.library_view.files_list.dnd_bind("<<Drop>>", self.on_drop_files)
-
-		# Le menu Ouvrir appartient à la vue Bibliothèque.
 		if accueil:
+			self.library_view.files_list.drag_source_register(1, DND_FILES)
+			self.library_view.files_list.dnd_bind("<<DragInitCmd>>", self.on_drag_track)
+			self.library_view.files_list.dnd_bind("<<DragEndCmd>>", self.on_drag_end)
+
+			# Le menu Ouvrir appartient à la vue Bibliothèque.
 			self.home_view.creer_menu_ouverture(self.library_view.cadreTitre, self.on_open_folder, self.on_open_file,self.on_load_playlist)
 			self.library_view.files_list.config(height=10)
 			message = "Aucun morceau chargé.\nUtilisez « Ouvrir » pour choisir des fichiers ou un dossier."
 			dossier = self.dossierBibliotheque
 		else:
-			message = "Cette playlist est vide.\nDéposez des fichiers MP3 ou FLAC ici, ou utilisez « Gérer les morceaux »."
+			message = "Cette playlist est vide.\nGlissez un morceau de la bibliothèque sur son nom à gauche,\nou utilisez « Gérer les morceaux »."
 			dossier = ""
 
 		self.library_view.display_tracks(self.audio_files, self.library_service.read_track, dossier, message)
@@ -276,7 +277,7 @@ class MainWindow:
 		@type playlist Playlist
 		"""
 		self.playlists.append(playlist)
-		self.sidebar.add_playlist_button(playlist, self.on_open_playlist)
+		self.sidebar.add_playlist_button(playlist, self.on_open_playlist, self.on_drop_files)
 		self.on_open_playlist(playlist)
 
 	def on_open_playlist(self, playlist):
@@ -399,21 +400,38 @@ class MainWindow:
 		nombreAjoutes = len(morceauxAjoutes)
 		message = str(nombreAjoutes) + " morceau(x) ajouté(s)."
 		if nombreErreurs > 0:
-			message += "\n" + str(nombreErreurs) + " fichier(s) n'ont pas pu être lus."
+			message += "\n" + str(nombreErreurs) + " fichier(s) déjà présents ou illisibles."
 
 		messagebox.showinfo("Ajout des morceaux", message, parent=self.fenetre)
 
-	def on_drop_files(self, event): #enzo
-		"""@brief Ajoute les fichiers déposés à la playlist ouverte."""
-		if self.playlist is None:
+	def on_drag_track(self, event):
+		"""@brief Transmet le chemin du morceau sélectionné dans la bibliothèque."""
+		self.cheminGlisse = None
+		selection = self.library_view.files_list.curselection()
+		if not selection:
 			return REFUSE_DROP
 
-		chemins = self.fenetre.tk.splitlist(event.data)
-		morceauxAjoutes, erreurs = PlaylistDialog.add_tracks(self.library_service, self.playlist, chemins)
-		self.on_open_playlist(self.playlist)
+		self.cheminGlisse = str(Path(self.audio_files[selection[0]]).resolve())
+		return COPY, DND_FILES, (self.cheminGlisse,)
 
-		if erreurs:
-			messagebox.showwarning("Ajout des morceaux", f"{len(morceauxAjoutes)} morceau(x) ajouté(s).\n{erreurs} fichier(s) refusé(s).", parent=self.fenetre)
+	def on_drag_end(self, event):
+		"""@brief Efface le morceau glissé à la fin ou à l'annulation du geste."""
+		self.cheminGlisse = None
+
+	def on_drop_files(self, event, playlist): #enzo
+		"""@brief Ajoute seulement un morceau glissé depuis la bibliothèque."""
+		if self.cheminGlisse is None:
+			return REFUSE_DROP
+
+		chemin = self.cheminGlisse
+		self.cheminGlisse = None
+
+		try:
+			self.library_service.add_track_to_playlist(playlist, chemin)
+		except ValueError as erreur:
+			messagebox.showwarning("Ajout des morceaux", str(erreur), parent=self.fenetre)
+		else:
+			messagebox.showinfo("Ajout des morceaux", f"Morceau ajouté à {playlist.name}.", parent=self.fenetre)
 
 		return COPY
 

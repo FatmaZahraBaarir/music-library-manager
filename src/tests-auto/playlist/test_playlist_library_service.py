@@ -1,6 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 
 SRC_DIRECTORY = Path(__file__).resolve().parents[2]
@@ -83,12 +84,12 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 		self.assertEqual(playlist.name, "Sport")
 		self.assertEqual(playlist.tracks, [])
 
-	def test_add_tracks_preserves_order_and_duplicates(self):
-		"""Vérifie l'ajout, l'ordre et l'autorisation des doublons."""
+	def test_add_tracks_preserves_order_and_rejects_duplicates(self):
+		"""Vérifie l'ordre et le refus du même fichier, même avec un autre chemin."""
 		first_path = Path("music/first.mp3")
-		second_path = Path("music/second.flac")
-		first_track = object()
-		second_track = object()
+		second_path = Path("other/first.mp3")
+		first_track = SimpleNamespace(file_path=first_path)
+		second_track = SimpleNamespace(file_path=second_path)
 		service = LibraryService(
 			file_service=object(),
 			metadata_service=FakeMetadataService({
@@ -102,11 +103,14 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 
 		service.add_track_to_playlist(playlist, first_path)
 		service.add_track_to_playlist(playlist, second_path)
-		service.add_track_to_playlist(playlist, first_path)
+		for duplicate_path in (first_path, str(first_path.resolve()), first_path.parent / ".." / first_path):
+			with self.subTest(path=duplicate_path):
+				with self.assertRaisesRegex(ValueError, "déjà dans la playlist"):
+					service.add_track_to_playlist(playlist, duplicate_path)
 
 		self.assertEqual(
 			playlist.tracks,
-			[first_track, second_track, first_track],
+			[first_track, second_track],
 		)
 
 	def test_invalid_file_is_not_added(self):
