@@ -112,7 +112,7 @@ class PlaylistDialog:
 		nombreAjoutes = len(morceauxAjoutes)
 		message = str(nombreAjoutes) + " morceau(x) ajouté(s)."
 		if nombreErreurs > 0:
-			message += "\n" + str(nombreErreurs) + " fichier(s) n'ont pas pu être lus."
+			message += "\n" + str(nombreErreurs) + " fichier(s) déjà présents."
 		messagebox.showinfo("Ajout des morceaux", message)
 
 
@@ -147,7 +147,7 @@ class PlaylistDialog:
 		nombreAjoutes = len(morceauxAjoutes)
 		message = str(nombreAjoutes) + " morceau(x) ajouté(s)."
 		if nombreErreurs > 0:
-			message += "\n" + str(nombreErreurs) + " fichier(s) n'ont pas pu être lus."
+			message += "\n" + str(nombreErreurs) + " fichier(s) déjà présents ou illisibles."
 		messagebox.showinfo("Ajout du dossier", message)
 
 
