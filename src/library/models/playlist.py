@@ -22,4 +22,7 @@ class Playlist:
 		"""
 		self.name = name
 		self.file_path = file_path
-		self.tracks = [] if tracks is None else list(tracks)
+		if tracks is None:
+			self.tracks = []
+		else:
+			self.tracks = list(tracks)

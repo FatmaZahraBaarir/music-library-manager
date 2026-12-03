@@ -22,10 +22,10 @@ class XspfService:
 		@param output_path Chemin du fichier à créer.
 		@type output_path str ou pathlib.Path
 		"""
-		#Chemin de sortie
+		#Chemin de sortie, transforme chaine de caracteres en chemin
 		output_path = Path(output_path)
 
-		# Crée la balise principale de la playlist
+		# Crée la balise principale de la playlist, sans le prefixe "ns0:"
 		ET.register_namespace("", XSPF_NAMESPACE)
 		root = ET.Element(XSPF_TAG + "playlist", {"version": "1"})
 
