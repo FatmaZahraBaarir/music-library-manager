@@ -4,6 +4,7 @@
 
 import tkinter as tk
 from pathlib import Path
+from cli.main import format_duration
 
 class LibraryView:
 	"""
@@ -22,7 +23,7 @@ class LibraryView:
 		self.cadreTitre = tk.Frame(cadreBibliotheque, bg="#ffffff")
 		self.cadreTitre.pack(fill=tk.X, padx=15, pady=(10, 5))
 
-		self.files_label = tk.Label(self.cadreTitre, text="Morceaux", font=("Arial", 14), bg="#ffffff", fg="#1e293b")
+		self.files_label = tk.Label(self.cadreTitre, text="Titres de la bibliothèque", font=("Arial", 14), bg="#ffffff", fg="#1e293b")
 		self.files_label.pack(side=tk.LEFT)
 
 		self.directory_label = tk.Label(cadreBibliotheque, text="", bg="#ffffff", fg="#475569", justify=tk.LEFT)
@@ -89,10 +90,7 @@ class LibraryView:
 				album = morceau.metadata.album_title or "—"
 
 				if morceau.duration_seconds is not None:
-					secondes = int(morceau.duration_seconds)
-					minutes = secondes // 60
-					secondes = secondes % 60
-					duree = f"{minutes}:{secondes:02d}"
+					duree = format_duration(morceau.duration_seconds)
 			except ValueError:
 				# Un fichier illisible reste affiché sous son nom.
 				titre = nomAffiche
@@ -140,8 +138,8 @@ class LibraryView:
 		# La playlist peut contenir des morceaux de plusieurs dossiers.
 		self.directory_label.pack_forget()
 
-		# Enregistrer est centré entre la ligne du titre et le tableau.
-		self.cadreBoutons.pack(after=self.cadreTitre, fill=tk.X, padx=15, pady=(0, 5))
+		# Le bouton Enregistrer est centré juste sous la liste des morceaux.
+		self.cadreBoutons.pack(after=self.files_list, fill=tk.X, padx=15, pady=(0, 5))
 
 		boutonGestion = tk.Menubutton(self.cadreTitre, text="Gérer les morceaux ▾", relief=tk.RAISED)
 		boutonGestion.pack(side=tk.RIGHT, padx=20, pady=15)
