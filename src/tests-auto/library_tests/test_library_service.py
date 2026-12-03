@@ -2,6 +2,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock
 from pathlib import Path
 
 # Rend le package library accessible, même sans définir PYTHONPATH.
@@ -190,6 +191,25 @@ class LibraryServiceTests(unittest.TestCase):
 			self.album_service.received_search,
 			("Artist", "Album"),
 		)
+
+	def test_fetch_lyrics_for_track_uses_local_tags_without_album_search(self):
+		self.album_service.lyrics_service = Mock()
+		self.album_service.lyrics_service.get_lyrics.return_value = "Paroles du morceau"
+		track = Track(Path("song.mp3"), AudioFormat.MP3,
+			Metadata(title="Titre", artist="Artiste", album_title="Album"), 180)
+		lyrics = self.library_service.fetch_lyrics_for_track(track)
+		self.assertEqual(lyrics, "Paroles du morceau")
+		self.assertEqual(track.lyrics, lyrics)
+		self.assertIsNone(self.album_service.received_search)
+		self.album_service.lyrics_service.get_lyrics.assert_called_once_with(
+			title="Titre", artist="Artiste", album_title="Album", duration_seconds=180)
+		self.album_service.lyrics_service.get_lyrics.return_value = None
+		self.assertIsNone(self.library_service.fetch_lyrics_for_track(track))
+		self.assertIsNone(track.lyrics)
+
+	def test_fetch_lyrics_rejects_invalid_track(self):
+		with self.assertRaisesRegex(ValueError, "objet Track"):
+			self.library_service.fetch_lyrics_for_track(None)
 
 	def test_fetch_album_for_track_rejects_invalid_values(self):
 		"""@brief Refuse un objet incorrect ou des métadonnées incomplètes."""

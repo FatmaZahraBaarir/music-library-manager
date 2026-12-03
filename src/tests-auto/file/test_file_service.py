@@ -17,6 +17,7 @@ from library.models.playlist import Playlist
 from library.models.track import AudioFormat, Track
 
 # join construit un chemin en réunissant un dossier et un nom de fichier.
+DOSSIER_TESTS = Path(__file__).resolve().parents[1]
 DOSSIER_AUDIO = os.path.join(DOSSIER_TESTS, "fixtures", "audio")
 FICHIER_MP3 = os.path.join(DOSSIER_AUDIO, "sample.mp3")
 FICHIER_FLAC = os.path.join(DOSSIER_AUDIO, "sample.flac")

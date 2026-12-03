@@ -61,6 +61,8 @@ def create_parser():
 	parser.add_argument("--track-number",metavar="NUMÉRO",help="modifie le numéro de piste avec -f",)
 	parser.add_argument("--year", metavar="ANNÉE", help="modifie l'année avec -f")
 	parser.add_argument("--duration", nargs="?", const="", help=argparse.SUPPRESS)
+	parser.add_argument("-ai", "--album-info", action="store_true", help="recherche et affiche l'album et ses pistes avec -f")
+	parser.add_argument("-l", "--lyrics", action="store_true", help="affiche les paroles ; avec -ai, permet de choisir les pistes")
 	return parser
 
 
@@ -107,6 +109,8 @@ def parse_arguments(arguments=None):
 
 	if has_metadata_update(args) and not args.file:
 		parser.error("les options de métadonnées doivent être utilisées avec -f/--file")
+	if (args.album_info or args.lyrics) and not args.file:
+		parser.error("--album-info et --lyrics doivent être utilisés avec -f/--file")
 
 	return args
 
@@ -176,6 +180,58 @@ def display_metadata(heading, metadata, duration_seconds):
 	print(f"Durée : {format_duration(duration_seconds)} (non modifiable)")
 
 
+def display_album(album):
+	"""Affiche l'édition trouvée et numérote toutes ses pistes pour le menu."""
+	print("\nInformations de l'album (MusicBrainz) :")
+	for label, value in (
+		("Album", album.title), ("Artiste", album.artist),
+		("Date de publication", album.release_date), ("Pays de publication", album.country),
+		("Statut", album.status), ("Code-barres", album.barcode),
+		("Identifiant MusicBrainz", album.musicbrainz_id),
+	):
+		print(f"{label} : {value or 'Non renseigné'}")
+	print("Pistes de l'album :")
+	for number, track in enumerate(album.tracks, start=1):
+		disc = track.disc_number if track.disc_number is not None else "?"
+		position = track.position if track.position is not None else "?"
+		print(f"{number}. {track.title} — {track.artist or album.artist} "
+			f"(disque {disc}, piste {position}, {format_duration(track.duration_seconds)})")
+
+
+def display_lyrics(title, lyrics):
+	"""Affiche les paroles disponibles sans interrompre le choix des pistes."""
+	print(f"\nParoles de « {title} » :")
+	print(lyrics if lyrics and lyrics.strip() else "Paroles indisponibles pour ce morceau.")
+
+
+def choose_album_lyrics(album):
+	"""Permet de consulter plusieurs pistes ou toutes les paroles de l'album."""
+	if not album.tracks:
+		print("Aucune piste disponible pour cet album.")
+		return
+	while True:
+		try:
+			choice = input("\nParoles : numéro de piste, « toutes » ou Entrée pour quitter : ").strip().casefold()
+		except (EOFError, KeyboardInterrupt):
+			print()
+			return
+		if not choice:
+			return
+		if choice == "toutes":
+			for track in album.tracks:
+				display_lyrics(track.title, track.lyrics)
+			continue
+		try:
+			number = int(choice)
+		except ValueError:
+			number = 0
+		if 1 <= number <= len(album.tracks):
+			track = album.tracks[number - 1]
+			display_lyrics(track.title, track.lyrics)
+		else:
+			print(f"Choix invalide : indiquez un numéro de 1 à {len(album.tracks)}, « toutes » ou Entrée.")
+
+
 def confirm_metadata_update():
 	"""Demande une confirmation explicite avant l'écriture des métadonnées."""
 	try:
@@ -225,7 +281,7 @@ def process_file(args, library_service):
 		if not confirm_metadata_update():
 			print("Modification annulée. Aucun changement effectué.")
 		else:
-			library_service.update_metadata_from_text( # None si argument vide 
+			track.metadata = library_service.update_metadata_from_text( # None si argument vide
 				file_path=args.file,
 				title_text=args.title,
 				artist_text=args.artist,
@@ -236,6 +292,17 @@ def process_file(args, library_service):
 			print("Métadonnées modifiées et relues avec succès.")
 	else:
 		display_metadata(None, track.metadata, track.duration_seconds)
+
+	if args.album_info:
+		print("\nRecherche des informations de l'album et des paroles...")
+		album = library_service.fetch_album_for_track(track)
+		display_album(album)
+		if args.lyrics:
+			choose_album_lyrics(album)
+	elif args.lyrics:
+		print("\nRecherche des paroles du morceau...")
+		lyrics = library_service.fetch_lyrics_for_track(track)
+		display_lyrics(track.metadata.title, lyrics)
 
 	return 0
 

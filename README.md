@@ -41,6 +41,7 @@ L'application permet de gérer une bibliothèque musicale composée de fichiers 
 - recherche d'une édition officielle d'album avec MusicBrainz ;
 - récupération des paroles de chaque piste avec LRCLIB ;
 - cache mémoire des albums et accès commun via `LibraryService` ;
+- affichage des informations d'album et consultation des paroles depuis le CLI avec `--album-info` et `--lyrics` ;
 - recherche d'une pochette dans le dossier ou dans les tags MP3/FLAC ;
 - téléchargement d'une candidate avec Cover Art Archive ;
 - validation JPEG/PNG, cache et sauvegarde avec un nom propre à chaque album via `LibraryService` ;
@@ -54,7 +55,7 @@ L'application permet de gérer une bibliothèque musicale composée de fichiers 
 - ajout de morceaux par glisser-déposer ;
 - branchement des boutons de l'interface graphique ;
 - branchement de la lecture audio au CLI et à la GUI ;
-- branchement des informations d'album et des paroles au CLI et à la GUI ;
+- branchement des informations d'album et des paroles à la GUI ;
 - affichage et confirmation des pochettes téléchargées dans la GUI.
 
 ## Dépendances
@@ -115,12 +116,21 @@ python3 src/cli/main.py -h
 python3 src/cli/main.py -f ./music/song.mp3
 python3 src/cli/main.py -f ./music/song.mp3 --title "Nouveau titre" --artist "Nouvel artiste"
 python3 src/cli/main.py -f ./music/song.flac --album "Nouvel album" --track-number 3 --year 2026
+python3 src/cli/main.py -f ./music/song.mp3 --album-info
+python3 src/cli/main.py -f ./music/song.mp3 --lyrics
+python3 src/cli/main.py -f ./music/song.mp3 --album-info --lyrics
 python3 src/cli/main.py -p ./music/song.mp3
 python3 src/cli/main.py -d ./music/
 python3 src/cli/main.py -d ./music/ -o playlist.xspf
 ```
 
 Les champs modifiables sont `--title`, `--artist`, `--album`, `--track-number` et `--year`. Les champs absents restent inchangés. L'option `-p` lit le fichier jusqu'à sa fin ; `Ctrl+C` arrête proprement la lecture.
+
+Les raccourcis `-ai` et `-l` remplacent respectivement `--album-info` et `--lyrics`. Par exemple : `python3 src/cli/main.py -f ./music/song.mp3 -ai -l`.
+
+Avec `-f`, `--album-info` recherche l'édition officielle sur MusicBrainz et affiche ses informations (dont le pays et la date de publication) ainsi que toutes ses pistes. L'artiste et le nom de l'album doivent être renseignés dans le fichier. `--lyrics` seul recherche directement les paroles du fichier choisi sur LRCLIB, avec ses tags titre, artiste et album ainsi que sa durée. Il ne consulte pas MusicBrainz et ne demande pas de choisir une piste.
+
+Avec `--album-info --lyrics`, un menu permet de saisir le numéro affiché d'une piste, `toutes` pour consulter toutes les paroles, ou Entrée pour quitter. Il reste ouvert après chaque choix. Les autres fichiers audio de l'album ne sont pas nécessaires. Le message « Paroles indisponibles pour ce morceau » signale des paroles absentes ou un échec de leur récupération. La recherche d'album charge actuellement les paroles de toutes les pistes, même avec `--album-info` seul, et peut prendre du temps. Ces options n'enregistrent pas les informations distantes dans les tags audio.
 
 ## Lancer les tests
 

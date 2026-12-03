@@ -90,6 +90,11 @@ class LibraryInterface(ABC):
 		raise NotImplementedError
 
 	@abstractmethod
+	def fetch_lyrics_for_track(self, track):
+		"""Recherche et associe les paroles du morceau local, ou None si absentes."""
+		raise NotImplementedError
+
+	@abstractmethod
 	def fetch_album_for_track(self, track):
 		"""
 		@brief Recherche et associe les informations d'album d'un morceau.

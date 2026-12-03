@@ -125,7 +125,9 @@ class MusicBrainzService:
 				raise ValueError("MusicBrainz a renvoyé une réponse invalide.")
 			return data
 
-		raise ValueError("Impossible de contacter MusicBrainz.") from last_error
+		raise ValueError(
+			f"Impossible de contacter MusicBrainz ({type(last_error).__name__}) : {last_error}"
+		) from last_error
 
 	@classmethod
 	def _is_exact_official_release(cls, release, artist, album_title):

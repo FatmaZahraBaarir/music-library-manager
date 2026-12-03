@@ -155,6 +155,18 @@ class LibraryService(LibraryInterface):
 		"""
 		return self.metadata_service.read_track(file_path)
 
+	def fetch_lyrics_for_track(self, track):
+		"""Recherche les paroles du fichier local sans charger son album."""
+		if not isinstance(track, Track):
+			raise ValueError("La recherche de paroles attend un objet Track.")
+		track.lyrics = self.album_service.lyrics_service.get_lyrics(
+			title=track.metadata.title,
+			artist=track.metadata.artist,
+			album_title=track.metadata.album_title,
+			duration_seconds=track.duration_seconds,
+		)
+		return track.lyrics
+
 	def fetch_album_for_track(self, track):
 		"""
 		@brief Recherche un album depuis les métadonnées d'un morceau.
