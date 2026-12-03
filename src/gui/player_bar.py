@@ -59,7 +59,7 @@ class PlayerBar:
 		@param nombre_morceaux Nombre de morceaux dans la liste de lecture.
 		"""
 		# Au démarrage, position vaut None : les deux boutons restent désactivés.
-		if position is not None and position > 0:
+		if position is not None:
 			self.previous_button.config(state=tk.NORMAL)
 		else:
 			self.previous_button.config(state=tk.DISABLED)
@@ -128,6 +128,10 @@ class PlayerBar:
 			return
 
 		nouvelle_position = self.position_lecture + decalage
+
+		# Sur le premier morceau, Précédent relance la lecture au début.
+		if decalage == -1 and self.position_lecture == 0:
+			nouvelle_position = 0
 
 		# La liste de lecture s'arrête au premier et au dernier morceau.
 		if nouvelle_position < 0 or nouvelle_position >= len(self.files_en_lecture):

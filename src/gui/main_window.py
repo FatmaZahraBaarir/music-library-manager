@@ -44,6 +44,7 @@ class MainWindow:
 
 		self.fenetre.title("Gestionnaire de bibliothèque musicale")
 		self.fenetre.geometry("1200x750")
+		self.fenetre.minsize(1150, 640)
 
 		cadreLecteur = tk.Frame(self.fenetre, bg="#f1f5f9", height=90)
 		cadreLecteur.pack(side=tk.BOTTOM, fill=tk.X)
@@ -74,7 +75,7 @@ class MainWindow:
 
 	def create_metadata_panel(self):
 		"""@brief Installe le panneau de métadonnées dans la fenêtre."""
-		self.metadata_panel = MetadataPanel(self.cadrePrincipal, self.metadata_message, self.on_save_metadata)
+		self.metadata_panel = MetadataPanel(self.cadrePrincipal, self.metadata_message, self.on_save_metadata, self.on_search_lyrics, self.on_search_cover,self.on_show_album_info)
 
 		# La fenêtre utilise ce formulaire pour afficher et enregistrer les valeurs.
 		self.metadata_form = self.metadata_panel.metadata_form
@@ -174,6 +175,11 @@ class MainWindow:
 		if self.metadata_panel is None:
 			self.create_metadata_panel()
 
+		self.metadata_panel.afficher_bouton_pochette(False)
+
+		self.metadata_panel.effacer_pochette()
+
+		self.metadata_panel.afficher_paroles("Cliquez sur « Paroles » pour lancer la recherche.")
 		try:
 			self.selected_track = self.library_service.read_track(cheminFichier)
 		except ValueError as erreur:
@@ -184,6 +190,131 @@ class MainWindow:
 
 		self.metadata_form.display_metadata(self.selected_track.metadata)
 		self.metadata_message.set("")
+
+		# Cherche la pochette du morceau avec le service.
+		try:
+			pochette = self.library_service.cover_service.find_local_cover(self.selected_track)
+		except ValueError:
+			return
+
+		if pochette is None:
+			self.metadata_panel.afficher_bouton_pochette(True)
+			return
+
+		if pochette.mime_type == "image/png":
+			self.metadata_panel.afficher_pochette(pochette.data)
+
+		cheminImage = pochette.source
+
+		# Enregistre les images intégrées aux tags à côté du morceau.
+		if pochette.source in ("embedded:mp3", "embedded:flac"):
+			try:
+				cheminImage = self.library_service.save_cover_for_track(self.selected_track, pochette)
+			except (OSError, ValueError) as erreur:
+				messagebox.showwarning("Pochette non enregistrée", str(erreur), parent=self.fenetre)
+				return
+
+		if pochette.mime_type == "image/jpeg":
+			self.metadata_panel.afficher_pochette_jpeg(cheminImage)
+
+	def on_search_cover(self):
+		"""@brief Cherche une pochette sur Internet et demande sa validation."""
+		morceau = self.selected_track
+		if morceau is None:
+			return
+
+		self.metadata_panel.messageRecherche.config(text="Recherche de la pochette…")
+		self.fenetre.update_idletasks()
+
+		try:
+			pochette = self.library_service.find_cover_for_track(morceau)
+		except (OSError, ValueError) as erreur:
+			messagebox.showwarning("Recherche de pochette", str(erreur), parent=self.fenetre)
+			return
+		finally:
+			self.metadata_panel.messageRecherche.config(text="")
+
+		if pochette is None:
+			messagebox.showinfo("Pochette indisponible", "Aucune pochette trouvée pour cet album.", parent=self.fenetre)
+			return
+
+		try:
+			if pochette.mime_type == "image/jpeg":
+				if not self.metadata_panel.afficher_pochette_jpeg(pochette.data):
+					messagebox.showwarning("Pochette illisible", "Impossible d’afficher l’aperçu.", parent=self.fenetre)
+					return
+			else:
+				self.metadata_panel.afficher_pochette(pochette.data)
+		except tk.TclError:
+			messagebox.showwarning("Pochette illisible", "Impossible d’afficher l’aperçu.", parent=self.fenetre)
+			return
+
+		# Affiche l'aperçu avant de demander la confirmation.
+		self.fenetre.update_idletasks()
+		confirmation = messagebox.askyesno("Valider la pochette", "Enregistrer cette pochette ?", parent=self.fenetre)
+		if not confirmation:
+			self.metadata_panel.effacer_pochette()
+			return
+
+		try:
+			self.library_service.save_cover_for_track(morceau, pochette)
+		except (OSError, ValueError) as erreur:
+			messagebox.showwarning("Pochette non enregistrée", str(erreur), parent=self.fenetre)
+			return
+
+		self.metadata_panel.afficher_bouton_pochette(False)
+
+	def on_search_lyrics(self):
+		"""@brief Affiche les paroles du morceau lu ou sélectionné."""
+		morceau = self.selected_track
+
+		# Donne la priorité au morceau chargé dans le lecteur.
+		if self.library_service.is_playing() or self.player_bar.lecture_en_pause:
+			morceau = self.library_service.audio_service.current_track
+
+		if morceau is None:
+			self.metadata_panel.afficher_paroles("Sélectionnez un morceau pour rechercher ses paroles.")
+			return
+
+		self.metadata_panel.afficher_paroles("Recherche en cours…")
+		self.fenetre.update_idletasks()
+
+		try:
+			album = self.library_service.fetch_album_for_track(morceau)
+		except ValueError as erreur:
+			self.metadata_panel.afficher_paroles(str(erreur))
+			return
+
+		# Retrouve la piste de l'album grâce au titre du fichier audio.
+		titre = (morceau.metadata.title or "").strip().casefold()
+		for piste in album.tracks:
+			if piste.title.strip().casefold() == titre:
+				paroles = piste.lyrics or "Paroles indisponibles."
+				self.metadata_panel.afficher_paroles(f"{piste.title}\n\n{paroles}")
+				return
+
+		self.metadata_panel.afficher_paroles("Ce titre n’a pas été retrouvé dans l’album.")
+
+
+	def on_show_album_info(self):
+		"""@brief Recherche l'album du morceau sélectionné et affiche sa fiche."""
+		morceau = self.selected_track
+		if morceau is None:
+			messagebox.showinfo("Informations de l’album", "Sélectionne d’abord un morceau.", parent=self.fenetre)
+			return
+
+		self.metadata_panel.messageRecherche.config(text="Recherche des informations de l’album…")
+		self.fenetre.update_idletasks()
+
+		try:
+			album = self.library_service.fetch_album_for_track(morceau)
+		except ValueError as erreur:
+			messagebox.showwarning("Informations de l’album", str(erreur), parent=self.fenetre)
+			return
+		finally:
+			self.metadata_panel.messageRecherche.config(text="")
+
+			self.metadata_panel.afficher_infos_album(self.fenetre, album)
 
 	def on_save_metadata(self):
 		"""@brief Enregistre les modifications après confirmation."""
@@ -368,6 +499,11 @@ class MainWindow:
 			self.metadata_form.clear_fields()
 
 		self.metadata_message.set("Aucun morceau sélectionné")
+
+		if self.metadata_panel is not None:
+			self.metadata_panel.afficher_bouton_pochette(False)
+			self.metadata_panel.effacer_pochette()
+			self.metadata_panel.afficher_paroles("Sélectionnez un morceau pour rechercher ses paroles.")
 
 	def on_home(self):
 		"""@brief Réaffiche la bibliothèque avec les fichiers déjà ouverts."""
