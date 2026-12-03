@@ -2,4 +2,5 @@ mutagen
 python-magic
 pygame-ce
 requests==2.34.2
+tkinterdnd2
 

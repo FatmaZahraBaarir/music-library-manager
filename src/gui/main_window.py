@@ -4,6 +4,7 @@
 
 import tkinter as tk
 from tkinter import filedialog, messagebox
+from tkinterdnd2 import DND_FILES, COPY, REFUSE_DROP
 
 from gui.home_view import HomeView
 from gui.sidebar import Sidebar
@@ -377,6 +378,9 @@ class MainWindow:
 		self.cadreBibliotheque.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=15, pady=10)
 
 		self.library_view = LibraryView(self.cadreBibliotheque, self.on_file_selected)
+		if not accueil:
+			self.library_view.files_list.drop_target_register(DND_FILES)
+			self.library_view.files_list.dnd_bind("<<Drop>>", self.on_drop_files)
 
 		# Le menu Ouvrir appartient à la vue Bibliothèque.
 		if accueil:
@@ -385,7 +389,7 @@ class MainWindow:
 			message = "Aucun morceau chargé.\nUtilisez « Ouvrir » pour choisir des fichiers ou un dossier."
 			dossier = self.dossierBibliotheque
 		else:
-			message = "Cette playlist est vide.\nUtilisez « Gérer les morceaux » pour en ajouter."
+			message = "Cette playlist est vide.\nDéposez des fichiers MP3 ou FLAC ici, ou utilisez « Gérer les morceaux »."
 			dossier = ""
 
 		self.library_view.display_tracks(self.audio_files, self.library_service.read_track, dossier, message)
@@ -534,6 +538,20 @@ class MainWindow:
 			message += "\n" + str(nombreErreurs) + " fichier(s) n'ont pas pu être lus."
 
 		messagebox.showinfo("Ajout des morceaux", message, parent=self.fenetre)
+
+	def on_drop_files(self, event): #enzo
+		"""@brief Ajoute les fichiers déposés à la playlist ouverte."""
+		if self.playlist is None:
+			return REFUSE_DROP
+
+		chemins = self.fenetre.tk.splitlist(event.data)
+		morceauxAjoutes, erreurs = PlaylistDialog.add_tracks(self.library_service, self.playlist, chemins)
+		self.on_open_playlist(self.playlist)
+
+		if erreurs:
+			messagebox.showwarning("Ajout des morceaux", f"{len(morceauxAjoutes)} morceau(x) ajouté(s).\n{erreurs} fichier(s) refusé(s).", parent=self.fenetre)
+
+		return COPY
 
 	def on_remove_track(self):
 		"""@brief Retire le morceau sélectionné de la playlist active."""
