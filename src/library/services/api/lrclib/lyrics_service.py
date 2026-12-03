@@ -3,6 +3,8 @@ import time
 import requests
 
 from library.services.common.http_utils import retry_delay
+from library.services.common.lyrics_candidate_selector import LyricsCandidateSelector
+from library.services.common.music_matching import MusicMatching
 from library.services.common.text_validation import normalize_required_text
 
 
@@ -11,7 +13,8 @@ class LyricsService:
 	@brief Recherche les paroles d'une piste avec l'API LRCLIB.
 	"""
 
-	BASE_URL = "https://lrclib.net/api/get"
+	GET_URL = "https://lrclib.net/api/get"
+	SEARCH_URL = "https://lrclib.net/api/search"
 	DEFAULT_TIMEOUT = 10
 	RETRY_STATUS_CODES = (429, 503)
 	USER_AGENT = (
@@ -42,14 +45,24 @@ class LyricsService:
 		lyrics = value.strip()
 		return lyrics if lyrics else None
 
-	def _request(self, params):
+	@staticmethod
+	def _lyrics_from_record(data):
+		"""@brief Extrait les paroles utilisables d'un résultat LRCLIB."""
+		if not isinstance(data, dict) or data.get("instrumental") is True:
+			return None
+		plain_lyrics = LyricsService._optional_lyrics(data.get("plainLyrics"))
+		if plain_lyrics is not None:
+			return plain_lyrics
+		return LyricsService._optional_lyrics(data.get("syncedLyrics"))
+
+	def _request(self, url, params):
 		"""@brief Exécute un appel LRCLIB avec une seule nouvelle tentative."""
 		last_error = None
 
 		for attempt in range(2):
 			try:
 				response = self.session.get(
-					self.BASE_URL,
+					url,
 					params=params,
 					headers={"User-Agent": self.USER_AGENT},
 					timeout=self.timeout,
@@ -74,11 +87,22 @@ class LyricsService:
 				last_error = error
 				break
 
-			if not isinstance(data, dict):
+			if not isinstance(data, (dict, list)):
 				raise ValueError("LRCLIB a renvoyé une réponse invalide.")
 			return data
 
 		raise ValueError("Impossible de contacter LRCLIB.") from last_error
+
+	@staticmethod
+	def _duration_value(duration_seconds):
+		"""@brief Convertit une durée valide en secondes entières."""
+		if duration_seconds is None:
+			return None
+		try:
+			duration = int(round(float(duration_seconds)))
+		except (TypeError, ValueError):
+			return None
+		return duration if 1 <= duration <= 3600 else None
 
 	def get_lyrics(
 		self,
@@ -88,7 +112,7 @@ class LyricsService:
 		duration_seconds=None,
 	):
 		"""
-		@brief Recherche les paroles d'une piste.
+		@brief Recherche les paroles avec des replis progressivement plus souples.
 
 		@param title Titre de la piste.
 		@type title str
@@ -105,23 +129,72 @@ class LyricsService:
 		title = normalize_required_text(title, "titre")
 		artist = normalize_required_text(artist, "artiste")
 		album_title = normalize_required_text(album_title, "album")
-		params: dict[str, object] = {
+		duration = self._duration_value(duration_seconds)
+		base_params = {
 			"track_name": title,
 			"artist_name": artist,
 			"album_name": album_title,
 		}
-		if duration_seconds is not None:
-			try:
-				duration = int(round(float(duration_seconds)))
-			except (TypeError, ValueError):
-				duration = None
-			if duration is not None and 1 <= duration <= 3600:
-				params["duration"] = duration
+		exact_requests = []
+		if duration is not None:
+			exact_requests.append({**base_params, "duration": duration})
+		exact_requests.append(base_params)
+		exact_requests.append(
+			{
+				"track_name": title,
+				"artist_name": artist,
+			}
+		)
 
-		data = self._request(params)
-		if data is None or data.get("instrumental") is True:
+		for params in exact_requests:
+			data = self._request(self.GET_URL, params)
+			if data is None:
+				continue
+			if not isinstance(data, dict):
+				raise ValueError("LRCLIB a renvoyé une réponse invalide.")
+			lyrics = self._lyrics_from_record(data)
+			if lyrics is not None or data.get("instrumental") is True:
+				return lyrics
+
+		candidates = self._request(
+			self.SEARCH_URL,
+			{
+				"track_name": title,
+				"artist_name": artist,
+			},
+		)
+		if candidates is None:
 			return None
-		plain_lyrics = self._optional_lyrics(data.get("plainLyrics"))
-		if plain_lyrics is not None:
-			return plain_lyrics
-		return self._optional_lyrics(data.get("syncedLyrics"))
+		if not isinstance(candidates, list):
+			raise ValueError("LRCLIB a renvoyé une réponse invalide.")
+		candidate = LyricsCandidateSelector.select_candidate(
+			candidates,
+			title,
+			artist,
+			album_title,
+			duration,
+		)
+		base_title = MusicMatching.base_track_title(title)
+		if (
+			candidate is None
+			and base_title
+			and base_title != MusicMatching.normalize_music_text(title)
+		):
+			base_candidates = self._request(
+				self.SEARCH_URL,
+				{
+					"track_name": base_title,
+					"artist_name": artist,
+				},
+			)
+			if base_candidates is not None:
+				if not isinstance(base_candidates, list):
+					raise ValueError("LRCLIB a renvoyé une réponse invalide.")
+				candidate = LyricsCandidateSelector.select_candidate(
+					base_candidates,
+					title,
+					artist,
+					album_title,
+					duration,
+				)
+		return self._lyrics_from_record(candidate)

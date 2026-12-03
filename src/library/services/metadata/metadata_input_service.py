@@ -33,8 +33,8 @@ class MetadataInputService:
 		normalized_value = value.strip()
 		return normalized_value if normalized_value else None
 
-	@classmethod
-	def _parse_optional_positive_integer(cls, value, field_name):
+	@staticmethod
+	def _parse_optional_positive_integer(value, field_name):
 		"""
 		@brief Convertit une saisie facultative en entier strictement positif.
 
@@ -46,7 +46,10 @@ class MetadataInputService:
 		@rtype int ou None
 		@raise ValueError Si la saisie n'est pas un entier strictement positif.
 		"""
-		normalized_value = cls._normalize_optional_text(value, field_name)
+		normalized_value = MetadataInputService._normalize_optional_text(
+			value,
+			field_name,
+		)
 		if normalized_value is None:
 			return None
 

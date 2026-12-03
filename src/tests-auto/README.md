@@ -9,6 +9,7 @@ tests-auto/
 ├── cli_tests/   # arguments, fichiers, dossiers et lecture audio du CLI
 ├── cover/       # extraction, téléchargement, validation et sauvegarde
 ├── file/        # exploration récursive et filtrage des fichiers
+├── gui_tests/   # actions GUI testables sans ouvrir de fenêtre
 ├── library_tests/ # façade commune LibraryService
 ├── metadata/    # conversion, lecture et écriture des métadonnées
 ├── playlist/    # modèle de playlist, service XSPF et façade
@@ -36,7 +37,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover \
 -s src/tests-auto/metadata -p "test_*.py" -v
 ```
 
-Remplacer `metadata` par `api`, `audio`, `cli_tests`, `cover`, `file`, `library_tests` ou `playlist` selon le domaine à vérifier.
+Remplacer `metadata` par `api`, `audio`, `cli_tests`, `cover`, `file`, `gui_tests`, `library_tests` ou `playlist` selon le domaine à vérifier.
 
 ## Fichiers audio de référence
 

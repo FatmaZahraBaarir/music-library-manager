@@ -1,5 +1,5 @@
-from library.services.api.lyrics_service import LyricsService
-from library.services.api.musicbrainz_service import MusicBrainzService
+from library.services.api.lrclib.lyrics_service import LyricsService
+from library.services.api.musicbrainz.musicbrainz_service import MusicBrainzService
 from library.services.common.text_validation import normalize_required_text
 
 
