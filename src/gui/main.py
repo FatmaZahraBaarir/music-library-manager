@@ -2,7 +2,7 @@
 @brief Lance l'interface graphique du gestionnaire musical.
 """
 
-import tkinter as tk
+from tkinterdnd2 import TkinterDnD
 import sys
 from pathlib import Path
 
@@ -15,7 +15,7 @@ def main():
 	@brief Crée la fenêtre, le service et démarre l'application.
 	"""
 	# Création de la fenêtre Tkinter.
-	fenetre = tk.Tk()
+	fenetre = TkinterDnD.Tk()
 
 	# Service commun pour accéder aux fonctionnalités du projet.
 	library_service = LibraryService()
