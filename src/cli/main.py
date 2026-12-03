@@ -2,6 +2,7 @@ import argparse
 import select
 import sys
 import time
+from copy import copy
 from pathlib import Path
 
 
@@ -41,6 +42,12 @@ def create_parser():
 		metavar="DOSSIER",
 		help="explore un dossier et ses sous-dossiers",
 	)
+	input_group.add_argument(
+		"-p",
+		"--play",
+		metavar="FICHIER",
+		help="lit un fichier MP3, FLAC ou une playlist XSPF",
+	)
 
 	parser.add_argument(
 		"-o",
@@ -48,22 +55,18 @@ def create_parser():
 		metavar="FICHIER.xspf",
 		help="choisit le fichier XSPF produit avec -d",
 	)
-	input_group.add_argument(
-		"-p",
-		"--play",
-		metavar="FICHIER",
-		help="lit un fichier MP3, FLAC ou une playlist XSPF",
-	)
 	parser.add_argument("--title", metavar="TITRE", help="modifie le titre avec -f")
 	parser.add_argument("--artist", metavar="ARTISTE", help="modifie l'artiste avec -f")
 	parser.add_argument("--album", metavar="ALBUM", help="modifie l'album avec -f")
 	parser.add_argument("--track-number",metavar="NUMÉRO",help="modifie le numéro de piste avec -f",)
 	parser.add_argument("--year", metavar="ANNÉE", help="modifie l'année avec -f")
+	parser.add_argument("--duration", nargs="?", const="", help=argparse.SUPPRESS)
 	return parser
 
 
 def has_metadata_update(args):
 	"""Indique si l'utilisateur demande une modification de métadonnées."""
+	# option absente vaut par defaut None
 	metadata_values = (
 		args.title,
 		args.artist,
@@ -90,6 +93,8 @@ def parse_arguments(arguments=None):
 	"""
 	parser = create_parser()
 	args = parser.parse_args(arguments)
+	if args.duration is not None:
+		parser.error("La durée ne peut pas être modifiée : elle dépend du contenu audio.")
 
 	if not args.file and not args.directory and not args.play:
 		parser.error("aucun argument fourni ; utilisez -h pour afficher l'aide")
@@ -117,7 +122,11 @@ def process_directory(args, library_service):
 	@return Code de succès du traitement.
 	@rtype int
 	"""
-	output_path = Path(args.output or "default_playlist.xspf")
+	if args.output:
+		output_path = Path(args.output)
+	else:
+		output_path = Path("default_playlist.xspf")
+
 	playlist = library_service.create_playlist_from_directory(
 		args.directory,
 		output_path,
@@ -137,8 +146,10 @@ def format_duration(duration_seconds):
 		return "Non renseignée"
 
 	total_seconds = int(duration_seconds)
-	hours, remaining_seconds = divmod(total_seconds, 3600)
-	minutes, seconds = divmod(remaining_seconds, 60)
+	hours = total_seconds // 3600
+	remaining_seconds = total_seconds % 3600
+	minutes = remaining_seconds // 60
+	seconds = remaining_seconds % 60
 
 	if hours > 0:
 		return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
@@ -146,7 +157,7 @@ def format_duration(duration_seconds):
 	return f"{minutes:02d}:{seconds:02d}"
 
 
-def display_metadata(heading, metadata):
+def display_metadata(heading, metadata, duration_seconds):
 	"""Affiche un bloc de métadonnées avec les valeurs absentes explicitées."""
 	if heading:
 		print(f"{heading} :")
@@ -162,6 +173,7 @@ def display_metadata(heading, metadata):
 	print(f"Album : {album_title}")
 	print(f"Piste : {track_number}")
 	print(f"Année : {year}")
+	print(f"Durée : {format_duration(duration_seconds)} (non modifiable)")
 
 
 def confirm_metadata_update():
@@ -188,15 +200,32 @@ def process_file(args, library_service):
 	@rtype int
 	"""
 	track = library_service.read_track(args.file)
-	duration = format_duration(track.duration_seconds)
 	print(f"Fichier : {args.file}")
 
 	if has_metadata_update(args):
-		display_metadata("Avant modification", track.metadata)
+		from library.services.metadata.metadata_input_service import MetadataInputService
+
+		changes = MetadataInputService().create_metadata(
+			title_text=args.title,
+			artist_text=args.artist,
+			album_title_text=args.album,
+			track_number_text=args.track_number,
+			year_text=args.year,
+		)
+		preview = copy(track.metadata)
+		for field, value in vars(changes).items():
+			if value is not None:
+				setattr(preview, field, value)
+
+		print()
+		display_metadata("Avant modification", track.metadata, track.duration_seconds)
+		print()
+		display_metadata("Après modification (aperçu)", preview, track.duration_seconds)
+		print()
 		if not confirm_metadata_update():
 			print("Modification annulée. Aucun changement effectué.")
 		else:
-			metadata = library_service.update_metadata_from_text(
+			library_service.update_metadata_from_text( # None si argument vide 
 				file_path=args.file,
 				title_text=args.title,
 				artist_text=args.artist,
@@ -205,22 +234,27 @@ def process_file(args, library_service):
 				year_text=args.year,
 			)
 			print("Métadonnées modifiées et relues avec succès.")
-			display_metadata("Après modification", metadata)
 	else:
-		display_metadata(None, track.metadata)
-
-	print(f"Durée : {duration}")
+		display_metadata(None, track.metadata, track.duration_seconds)
 
 	return 0
 
 
 def read_command():
 	"""Retourne une commande validée par Entrée sans bloquer, sinon None."""
+	# stdin est l'entrée standard ; isatty() vérifie si elle vient d'un terminal.
 	if not sys.stdin.isatty():
 		return None
 
+	# select() vérifie sans attendre (délai 0) si une saisie est disponible.
 	ready_streams, _, _ = select.select([sys.stdin], [], [], 0)
-	return sys.stdin.readline().strip().lower() if ready_streams else None
+	if ready_streams:
+		command = sys.stdin.readline()	# Lit une ligne de l'entrée standard.
+		command = command.strip()		# Retire les espaces et le saut de ligne.
+		command = command.lower()
+		return command
+	else:
+		return None
 
 
 def process_play(args, library_service):

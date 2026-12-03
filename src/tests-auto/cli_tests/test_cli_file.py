@@ -167,14 +167,23 @@ class CliFileTests(unittest.TestCase):
 		self.assertIn("Album : Test album", output)
 		self.assertIn("Piste : 4", output)
 		self.assertIn("Année : 2026", output)
-		self.assertIn("Durée : 03:05", output)
+		self.assertIn("Durée : 03:05 (non modifiable)", output)
 
 	def test_file_updates_and_displays_metadata(self):
 		"""@brief Vérifie la modification puis l'affichage des métadonnées relues."""
 		service = FakeLibraryService()
 		stdout = io.StringIO()
 
-		with patch("builtins.input", return_value="o"):
+		def confirm_after_preview(prompt):
+			output = stdout.getvalue()
+			self.assertIn("Titre : Test title", output)
+			self.assertIn("Titre : New title", output)
+			self.assertEqual(output.count("Durée : 03:05 (non modifiable)"), 2)
+			self.assertLess(output.index("Avant modification"), output.index("Après modification"))
+			self.assertFalse(service.update_called)
+			return "o"
+
+		with patch("builtins.input", side_effect=confirm_after_preview):
 			with redirect_stdout(stdout):
 				result = main([
 					"-f",
@@ -211,7 +220,19 @@ class CliFileTests(unittest.TestCase):
 		service = FakeLibraryService()
 		stdout = io.StringIO()
 
-		with patch("builtins.input", return_value="n"):
+		def refuse_after_preview(prompt):
+			output = stdout.getvalue()
+			before, after = output.split("Après modification (aperçu) :")
+			self.assertIn("Titre : Test title", before)
+			self.assertIn("Titre : New title", after)
+			self.assertIn("Artiste : Test artist", after)
+			self.assertIn("Album : Test album", after)
+			self.assertIn("Piste : 4", after)
+			self.assertIn("Année : 2026", after)
+			self.assertFalse(service.update_called)
+			return "n"
+
+		with patch("builtins.input", side_effect=refuse_after_preview):
 			with redirect_stdout(stdout):
 				result = main([
 					"-f",
@@ -225,7 +246,36 @@ class CliFileTests(unittest.TestCase):
 
 		self.assertFalse(service.update_called)
 		self.assertIn("Modification annulée", output)
-		self.assertNotIn("Après modification", output)
+		self.assertLess(output.rindex("Durée :"), output.index("Modification annulée"))
+		self.assertIn("Après modification (aperçu)", output)
+
+	def test_preview_keeps_fields_with_empty_input(self):
+		"""Une saisie vide conserve la valeur actuelle dans l'aperçu."""
+		service = FakeLibraryService()
+		stdout = io.StringIO()
+		with patch("builtins.input", return_value="n"), redirect_stdout(stdout):
+			result = main([
+				"-f", "music.mp3", "--title", "   ", "--year", " 2027 ",
+			], library_service=service)
+
+		self.assertEqual(result, 0)
+		after = stdout.getvalue().split("Après modification (aperçu) :")[1]
+		self.assertIn("Titre : Test title", after)
+		self.assertIn("Année : 2027", after)
+		self.assertFalse(service.update_called)
+
+	def test_invalid_metadata_is_rejected_before_confirmation(self):
+		"""Une année invalide ne doit pas être proposée ni enregistrée."""
+		service = FakeLibraryService()
+		with patch("builtins.input") as confirmation, patch("sys.stderr", new_callable=io.StringIO):
+			with redirect_stdout(io.StringIO()):
+				result = main([
+					"-f", "music.mp3", "--year", "abc",
+				], library_service=service)
+
+		self.assertEqual(result, 1)
+		confirmation.assert_not_called()
+		self.assertFalse(service.update_called)
 
 
 if __name__ == "__main__":

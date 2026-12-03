@@ -76,6 +76,16 @@ class CliArgumentsTests(unittest.TestCase):
 		with self.assertRaises(SystemExit):
 			parse_arguments(["-d", "music", "--title", "New title"])
 
+	def test_duration_update_is_rejected(self):
+		"""Refuse explicitement toute tentative de modifier la durée."""
+		for option in (["--duration", "03:00"], ["--duration=03:00"], ["--duration"]):
+			with self.subTest(option=option):
+				stderr = io.StringIO()
+				with redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
+					parse_arguments(["-f", "music.mp3", *option])
+				self.assertEqual(error.exception.code, 2)
+				self.assertIn("La durée ne peut pas être modifiée", stderr.getvalue())
+
 	def test_file_and_directory_are_mutually_exclusive(self):
 		"""@brief Vérifie que -f et -d ne peuvent pas être utilisés ensemble."""
 		with self.assertRaises(SystemExit):

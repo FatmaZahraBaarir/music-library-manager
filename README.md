@@ -219,6 +219,10 @@ Il permet de :
 
 L'ordre d'ajout est conservé et les doublons sont autorisés.
 
+## Choses à améliorer dans le futur
+
+La pause et la reprise dans le CLI se font actuellement avec la touche `k`, suivie d'Entrée. Une amélioration serait de permettre une action immédiate avec la barre d'espace, sans appuyer sur Entrée, pour rendre le contrôle de la lecture plus intuitif.
+
 ## État du projet
 
 Le projet est en cours de développement. Ce README doit être mis à jour après chaque fonctionnalité importante afin que les commandes et la répartition du travail restent correctes.
