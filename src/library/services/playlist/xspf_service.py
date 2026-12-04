@@ -88,10 +88,10 @@ class XspfService:
 			elif extension == ".flac":
 				audio_format = AudioFormat.FLAC
 			elif not extension:
-				from library.services.file.filter.file_filtrer import FileFiltrer
-				if FileFiltrer.is_mp3_file(track_path):
+				from library.services.file.filter.file_filter import FileFilter
+				if FileFilter.is_mp3_file(track_path):
 					audio_format = AudioFormat.MP3
-				elif FileFiltrer.is_flac_file(track_path):
+				elif FileFilter.is_flac_file(track_path):
 					audio_format = AudioFormat.FLAC
 				else:
 					raise ValueError("Format audio non pris en charge.")

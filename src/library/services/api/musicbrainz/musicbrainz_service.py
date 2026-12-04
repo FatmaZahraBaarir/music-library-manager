@@ -4,8 +4,11 @@ import requests
 
 from library.models.album import Album
 from library.models.album_track_info import AlbumTrackInfo
+from library.services.api.musicbrainz.musicbrainz_release_selector import (
+	MusicBrainzReleaseSelector,
+)
 from library.services.common.http_utils import retry_delay
-from library.services.common.text_validation import normalize_required_text
+from library.services.common.text_utils import TextUtils
 
 
 class MusicBrainzService:
@@ -47,32 +50,6 @@ class MusicBrainzService:
 		"""@brief Protège les caractères réservés dans une recherche MusicBrainz."""
 		return value.replace("\\", "\\\\").replace('"', '\\"')
 
-	@staticmethod
-	def _first_text(value):
-		"""@brief Retourne un texte non vide ou None."""
-		if value is None:
-			return None
-		text = str(value).strip()
-		return text if text else None
-
-	@staticmethod
-	def _artist_name(data, default=None):
-		"""@brief Extrait le crédit artiste d'une réponse MusicBrainz."""
-		artist_credit = data.get("artist-credit") if isinstance(data, dict) else None
-		if isinstance(artist_credit, list):
-			names = []
-			for credit in artist_credit:
-				if not isinstance(credit, dict):
-					continue
-				name = credit.get("name")
-				if name is None and isinstance(credit.get("artist"), dict):
-					name = credit["artist"].get("name")
-				if name:
-					names.append(str(name).strip())
-			return " & ".join(name for name in names if name) or default
-
-		phrase = data.get("artist-credit-phrase") if isinstance(data, dict) else None
-		return MusicBrainzService._first_text(phrase) or default
 
 	def _wait_for_rate_limit(self):
 		"""@brief Attend si nécessaire avant le prochain appel MusicBrainz."""
@@ -129,41 +106,16 @@ class MusicBrainzService:
 			f"Impossible de contacter MusicBrainz ({type(last_error).__name__}) : {last_error}"
 		) from last_error
 
-	@classmethod
-	def _is_exact_official_release(cls, release, artist, album_title):
-		"""@brief Vérifie le titre, l'artiste et le statut d'une release."""
-		if not isinstance(release, dict):
-			return False
-		release_title = cls._first_text(release.get("title"))
-		release_artist = cls._artist_name(release)
-		status = cls._first_text(release.get("status"))
-		return (
-			release_title is not None
-			and release_artist is not None
-			and status is not None
-			and release_title.casefold() == album_title.casefold()
-			and release_artist.casefold() == artist.casefold()
-			and status.casefold() == "official"
+	def _search_releases(self, query):
+		"""@brief Exécute une recherche MusicBrainz et valide sa liste."""
+		search_data = self._request_json(
+			f"{self.BASE_URL}/release/",
+			{"query": query, "fmt": "json", "limit": 25},
 		)
-
-	@staticmethod
-	def _release_score(release):
-		"""@brief Convertit le score de recherche MusicBrainz en nombre."""
-		try:
-			return float(release.get("score", 0))
-		except (TypeError, ValueError):
-			return 0.0
-
-	def _select_release(self, releases, artist, album_title):
-		"""@brief Sélectionne la meilleure édition officielle exacte."""
-		exact_releases = [
-			release
-			for release in releases
-			if self._is_exact_official_release(release, artist, album_title)
-		]
-		if not exact_releases:
-			raise ValueError("Aucun album officiel correspondant n'a été trouvé.")
-		return max(exact_releases, key=self._release_score)
+		releases = search_data.get("releases")
+		if not isinstance(releases, list):
+			raise ValueError("MusicBrainz a renvoyé une réponse invalide.")
+		return releases
 
 	@staticmethod
 	def _duration_seconds(track):
@@ -197,14 +149,14 @@ class MusicBrainzService:
 				recording = track.get("recording")
 				if not isinstance(recording, dict):
 					recording = {}
-				title = self._first_text(track.get("title"))
+				title = TextUtils.clean_optional_text(track.get("title"))
 				if title is None:
-					title = self._first_text(recording.get("title"))
+					title = TextUtils.clean_optional_text(recording.get("title"))
 				if title is None:
 					continue
-				track_artist = self._artist_name(track)
+				track_artist = MusicBrainzReleaseSelector.artist_name(track)
 				if track_artist is None:
-					track_artist = self._artist_name(recording, album_artist)
+					track_artist = MusicBrainzReleaseSelector.artist_name(recording, album_artist)
 
 				tracks.append(
 					AlbumTrackInfo(
@@ -232,22 +184,33 @@ class MusicBrainzService:
 		@rtype Album
 		@raise ValueError Si les paramètres, le réseau ou la réponse sont invalides.
 		"""
-		artist = normalize_required_text(artist, "artiste")
-		album_title = normalize_required_text(album_title, "album")
-		query = (
-			f'release:"{self._escape_query_value(album_title)}" '
-			f'AND artist:"{self._escape_query_value(artist)}"'
+		artist = TextUtils.clean_required_text(artist, "artiste")
+		album_title = TextUtils.clean_required_text(album_title, "album")
+		escaped_album = self._escape_query_value(album_title)
+		escaped_artist = self._escape_query_value(artist)
+		exact_query = (
+			f'release:"{escaped_album}" '
+			f'AND artist:"{escaped_artist}"'
 		)
-		search_data = self._request_json(
-			f"{self.BASE_URL}/release/",
-			{"query": query, "fmt": "json", "limit": 25},
-		)
-		releases = search_data.get("releases")
-		if not isinstance(releases, list):
-			raise ValueError("MusicBrainz a renvoyé une réponse invalide.")
-
-		selected_release = self._select_release(releases, artist, album_title)
-		release_id = self._first_text(selected_release.get("id"))
+		releases = self._search_releases(exact_query)
+		try:
+			selected_release = MusicBrainzReleaseSelector.select_release(
+				releases,
+				artist,
+				album_title,
+			)
+		except ValueError:
+			broad_query = (
+				f"release:({escaped_album}) "
+				f"AND artist:({escaped_artist})"
+			)
+			broad_releases = self._search_releases(broad_query)
+			selected_release = MusicBrainzReleaseSelector.select_release(
+				broad_releases,
+				artist,
+				album_title,
+			)
+		release_id = TextUtils.clean_optional_text(selected_release.get("id"))
 		if release_id is None:
 			raise ValueError("La release MusicBrainz ne possède aucun identifiant.")
 
@@ -255,14 +218,14 @@ class MusicBrainzService:
 			f"{self.BASE_URL}/release/{release_id}",
 			{"inc": "recordings+artist-credits", "fmt": "json"},
 		)
-		album_artist = self._artist_name(release, artist)
+		album_artist = MusicBrainzReleaseSelector.artist_name(release, artist)
 		return Album(
-			title=self._first_text(release.get("title")) or album_title,
+			title=TextUtils.clean_optional_text(release.get("title")) or album_title,
 			artist=album_artist,
 			musicbrainz_id=release_id,
-			release_date=self._first_text(release.get("date")),
-			country=self._first_text(release.get("country")),
-			status=self._first_text(release.get("status")),
-			barcode=self._first_text(release.get("barcode")),
+			release_date=TextUtils.clean_optional_text(release.get("date")),
+			country=TextUtils.clean_optional_text(release.get("country")),
+			status=TextUtils.clean_optional_text(release.get("status")),
+			barcode=TextUtils.clean_optional_text(release.get("barcode")),
 			tracks=self._build_tracks(release, album_artist),
 		)

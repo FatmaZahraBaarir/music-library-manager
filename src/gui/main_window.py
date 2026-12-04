@@ -267,7 +267,9 @@ class MainWindow:
 		self.metadata_panel.afficher_bouton_pochette(False)
 
 	def on_search_lyrics(self):
-		"""@brief Affiche les paroles du morceau lu ou sélectionné."""
+		"""@brief Recherche directement les paroles du morceau sélectionné ou lu."""
+		if self.metadata_panel is None:
+			self.create_metadata_panel()
 		morceau = self.selected_track
 
 		# Donne la priorité au morceau chargé dans le lecteur.
@@ -282,20 +284,15 @@ class MainWindow:
 		self.fenetre.update_idletasks()
 
 		try:
-			album = self.library_service.fetch_album_for_track(morceau)
+			paroles = self.library_service.fetch_lyrics_for_track(morceau)
 		except ValueError as erreur:
 			self.metadata_panel.afficher_paroles(str(erreur))
 			return
 
-		# Retrouve la piste de l'album grâce au titre du fichier audio.
-		titre = (morceau.metadata.title or "").strip().casefold()
-		for piste in album.tracks:
-			if piste.title.strip().casefold() == titre:
-				paroles = piste.lyrics or "Paroles indisponibles."
-				self.metadata_panel.afficher_paroles(f"{piste.title}\n\n{paroles}")
-				return
-
-		self.metadata_panel.afficher_paroles("Ce titre n’a pas été retrouvé dans l’album.")
+		titre = morceau.metadata.title or Path(morceau.file_path).stem
+		if paroles is None:
+			paroles = "Paroles indisponibles."
+		self.metadata_panel.afficher_paroles(f"{titre}\n\n{paroles}")
 
 
 	def on_show_album_info(self):

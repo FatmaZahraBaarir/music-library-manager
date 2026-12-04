@@ -1,4 +1,5 @@
 from library.models.metadata import Metadata
+from library.services.common.text_utils import TextUtils
 
 
 class MetadataInputService:
@@ -10,31 +11,7 @@ class MetadataInputService:
 	"""
 
 	@staticmethod
-	def _normalize_optional_text(value, field_name):
-		"""
-		@brief Nettoie une valeur textuelle facultative.
-
-		@param value Texte reçu du CLI ou de la GUI, ou None.
-		@type value str ou None
-		@param field_name Nom du champ utilisé dans le message d'erreur.
-		@type field_name str
-		@return Texte nettoyé ou None lorsque la saisie est vide.
-		@rtype str ou None
-		@raise ValueError Si la valeur n'est ni une chaîne ni None.
-		"""
-		if value is None:
-			return None
-
-		if not isinstance(value, str):
-			raise ValueError(
-				f"Le champ {field_name} doit être une chaîne de caractères."
-			)
-
-		normalized_value = value.strip()
-		return normalized_value if normalized_value else None
-
-	@classmethod
-	def _parse_optional_positive_integer(cls, value, field_name):
+	def _parse_optional_positive_integer(value, field_name):
 		"""
 		@brief Convertit une saisie facultative en entier strictement positif.
 
@@ -46,7 +23,10 @@ class MetadataInputService:
 		@rtype int ou None
 		@raise ValueError Si la saisie n'est pas un entier strictement positif.
 		"""
-		normalized_value = cls._normalize_optional_text(value, field_name)
+		normalized_value = TextUtils.clean_optional_text(
+			value,
+			field_name,
+		)
 		if normalized_value is None:
 			return None
 
@@ -90,9 +70,9 @@ class MetadataInputService:
 		@raise ValueError Si une valeur ne respecte pas le format attendu.
 		"""
 		return Metadata(
-			title=self._normalize_optional_text(title_text, "titre"),
-			artist=self._normalize_optional_text(artist_text, "artiste"),
-			album_title=self._normalize_optional_text(
+			title=TextUtils.clean_optional_text(title_text, "titre"),
+			artist=TextUtils.clean_optional_text(artist_text, "artiste"),
+			album_title=TextUtils.clean_optional_text(
 				album_title_text,
 				"album",
 			),

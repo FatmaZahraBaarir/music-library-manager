@@ -10,7 +10,7 @@ SRC_DIRECTORY = Path(__file__).resolve().parents[2]
 if str(SRC_DIRECTORY) not in sys.path:
 	sys.path.insert(0, str(SRC_DIRECTORY))
 
-from library.services.api.musicbrainz_service import MusicBrainzService
+from library.services.api.musicbrainz.musicbrainz_service import MusicBrainzService
 
 
 class FakeResponse:
@@ -53,7 +53,7 @@ class MusicBrainzServiceTests(unittest.TestCase):
 
 	def create_service(self, responses):
 		self.sleep_patcher = patch(
-			"library.services.api.musicbrainz_service.time.sleep"
+			"library.services.api.musicbrainz.musicbrainz_service.time.sleep"
 		)
 		self.mock_sleep = self.sleep_patcher.start()
 		self.addCleanup(self.sleep_patcher.stop)
@@ -160,7 +160,7 @@ class MusicBrainzServiceTests(unittest.TestCase):
 		self.assertIn("/release/best-release", self.session.calls[1]["url"])
 		self.assertTrue(self.mock_sleep.called)
 
-	def test_search_album_rejects_missing_exact_official_release(self):
+	def test_search_album_accepts_a_known_edition_suffix(self):
 		service = self.create_service(
 			[
 				FakeResponse(
@@ -174,12 +174,40 @@ class MusicBrainzServiceTests(unittest.TestCase):
 							}
 						]
 					}
-				)
+				),
+				FakeResponse(payload=self.release_payload()),
+			]
+		)
+
+		album = service.search_album("Example Artist", "Example Album")
+
+		self.assertEqual(album.musicbrainz_id, "deluxe")
+
+	def test_search_album_rejects_an_unrelated_result_after_broad_search(self):
+		"""@brief Refuse un résultat éloigné même après la seconde recherche."""
+		unrelated_payload = {
+			"releases": [
+				{
+					"id": "wrong",
+					"title": "Another Album",
+					"status": "Official",
+					"artist-credit": [{"name": "Another Artist"}],
+				}
+			]
+		}
+		service = self.create_service(
+			[
+				FakeResponse(payload=unrelated_payload),
+				FakeResponse(payload=unrelated_payload),
 			]
 		)
 
 		with self.assertRaisesRegex(ValueError, "Aucun album officiel"):
 			service.search_album("Example Artist", "Example Album")
+		self.assertNotEqual(
+			self.session.calls[0]["params"]["query"],
+			self.session.calls[1]["params"]["query"],
+		)
 
 	def test_temporary_error_is_retried_once(self):
 		service = self.create_service(
@@ -206,7 +234,7 @@ class MusicBrainzServiceTests(unittest.TestCase):
 				session = Mock()
 				session.get.side_effect = error
 				service = MusicBrainzService(session=session)
-				with patch("library.services.api.musicbrainz_service.time.sleep"):
+				with patch("library.services.api.musicbrainz.musicbrainz_service.time.sleep"):
 					with self.assertRaisesRegex(ValueError, message) as caught:
 						service.search_album("Jonathan Coulton", "JoCo Looks Back")
 				self.assertIs(caught.exception.__cause__, error)

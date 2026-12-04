@@ -109,18 +109,20 @@ class CoverService:
 			is_validated=True,
 		)
 
-	@classmethod
-	def _safe_file_name_part(cls, value):
+	@staticmethod
+	def _safe_file_name_part(value):
 		"""@brief Transforme un texte en partie de nom de fichier sûre."""
 		if not isinstance(value, str) or not value.strip():
 			return None
 		normalized_value = unicodedata.normalize("NFKC", value).casefold()
 		safe_value = re.sub(r"[^\w-]+", "_", normalized_value).strip("_")
-		safe_value = safe_value[:cls.MAX_FILE_NAME_PART_LENGTH].rstrip("_")
+		safe_value = safe_value[
+			:CoverService.MAX_FILE_NAME_PART_LENGTH
+		].rstrip("_")
 		return safe_value or None
 
-	@classmethod
-	def _album_cover_stem(cls, track):
+	@staticmethod
+	def _album_cover_stem(track):
 		"""@brief Construit le nom commun des pochettes d'un album."""
 		metadata = track.metadata
 		artist = metadata.artist
@@ -132,8 +134,8 @@ class CoverService:
 			if not isinstance(album_title, str) or not album_title.strip():
 				album_title = track.album.title
 
-		safe_artist = cls._safe_file_name_part(artist)
-		safe_album_title = cls._safe_file_name_part(album_title)
+		safe_artist = CoverService._safe_file_name_part(artist)
+		safe_album_title = CoverService._safe_file_name_part(album_title)
 		if safe_artist is None or safe_album_title is None:
 			return None
 		return f"cover_{safe_artist}_{safe_album_title}"

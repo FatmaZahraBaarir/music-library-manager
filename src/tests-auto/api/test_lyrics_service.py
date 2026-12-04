@@ -9,7 +9,7 @@ SRC_DIRECTORY = Path(__file__).resolve().parents[2]
 if str(SRC_DIRECTORY) not in sys.path:
 	sys.path.insert(0, str(SRC_DIRECTORY))
 
-from library.services.api.lyrics_service import LyricsService
+from library.services.api.lrclib.lyrics_service import LyricsService
 
 
 class FakeResponse:
@@ -99,7 +99,83 @@ class LyricsServiceTests(unittest.TestCase):
 		self.assertEqual(lyrics, "[00:01] Synced lyrics")
 
 	def test_missing_lyrics_return_none(self):
-		service = self.create_service([FakeResponse(status_code=404)])
+		service = self.create_service(
+			[
+				FakeResponse(status_code=404),
+				FakeResponse(status_code=404),
+				FakeResponse(payload=[]),
+			]
+		)
+
+		lyrics = service.get_lyrics("Track", "Artist", "Album")
+
+		self.assertIsNone(lyrics)
+		self.assertEqual(self.session.calls[-1]["url"], LyricsService.SEARCH_URL)
+
+	def test_retries_without_duration_after_an_exact_miss(self):
+		"""@brief Retire la durée trop stricte avant une recherche plus large."""
+		service = self.create_service(
+			[
+				FakeResponse(status_code=404),
+				FakeResponse(payload={"plainLyrics": "Lyrics without duration"}),
+			]
+		)
+
+		lyrics = service.get_lyrics(
+			"Track",
+			"Artist",
+			"Album",
+			duration_seconds=123,
+		)
+
+		self.assertEqual(lyrics, "Lyrics without duration")
+		self.assertIn("duration", self.session.calls[0]["params"])
+		self.assertNotIn("duration", self.session.calls[1]["params"])
+
+	def test_search_fallback_accepts_a_known_title_version(self):
+		"""@brief Accepte une version remasterisée du même titre et artiste."""
+		service = self.create_service(
+			[
+				FakeResponse(status_code=404),
+				FakeResponse(status_code=404),
+				FakeResponse(payload=[]),
+				FakeResponse(
+					payload=[
+						{
+							"trackName": "Track",
+							"artistName": "Artist",
+							"albumName": "Album",
+							"plainLyrics": "Search lyrics",
+						}
+					]
+				),
+			]
+		)
+
+		lyrics = service.get_lyrics("Track - Remastered", "Artist", "Album")
+
+		self.assertEqual(lyrics, "Search lyrics")
+		self.assertEqual(self.session.calls[-1]["url"], LyricsService.SEARCH_URL)
+		self.assertEqual(self.session.calls[-1]["params"]["track_name"], "track")
+
+	def test_search_fallback_rejects_another_artist(self):
+		"""@brief N'accepte pas une chanson homonyme d'un autre artiste."""
+		service = self.create_service(
+			[
+				FakeResponse(status_code=404),
+				FakeResponse(status_code=404),
+				FakeResponse(
+					payload=[
+						{
+							"trackName": "Track",
+							"artistName": "Different Artist",
+							"albumName": "Album",
+							"plainLyrics": "Wrong lyrics",
+						}
+					]
+				),
+			]
+		)
 
 		lyrics = service.get_lyrics("Track", "Artist", "Album")
 

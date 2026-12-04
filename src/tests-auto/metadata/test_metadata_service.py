@@ -12,7 +12,7 @@ if str(SRC_DIRECTORY) not in sys.path:
 
 from library.models.metadata import Metadata
 from library.models.track import AudioFormat, Track
-from library.services.file.filter.file_filtrer import FileFiltrer
+from library.services.file.filter.file_filter import FileFilter
 from library.services.metadata.metadata_service import MetadataService
 
 
@@ -101,7 +101,7 @@ class MetadataServiceIntegrationTests(unittest.TestCase):
 		"""
 		@brief Valide puis lit les métadonnées d'un vrai fichier MP3.
 		"""
-		self.assertTrue(FileFiltrer.is_mp3_file(MP3_FILE))
+		self.assertTrue(FileFilter.is_mp3_file(MP3_FILE))
 		metadata = self.metadata_service.read_metadata(MP3_FILE)
 		self.display_metadata(MP3_FILE, metadata)
 		self.assert_metadata_was_extracted(metadata)
@@ -111,7 +111,7 @@ class MetadataServiceIntegrationTests(unittest.TestCase):
 		"""
 		@brief Valide puis lit les métadonnées d'un vrai fichier FLAC.
 		"""
-		self.assertTrue(FileFiltrer.is_flac_file(FLAC_FILE))
+		self.assertTrue(FileFilter.is_flac_file(FLAC_FILE))
 		metadata = self.metadata_service.read_metadata(FLAC_FILE)
 		self.display_metadata(FLAC_FILE, metadata)
 		self.assert_metadata_was_extracted(metadata)
