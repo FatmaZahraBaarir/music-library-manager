@@ -1,15 +1,13 @@
 from library.services.common.music_matching import MusicMatching
+from library.services.common.text_utils import TextUtils
 
 
 class LyricsCandidateSelector:
 	"""@brief Sélectionne un résultat LRCLIB sans conserver d'état."""
 
-	@staticmethod
-	def _text_or_empty(value):
-		"""@brief Retourne une chaîne nettoyée pour une comparaison."""
-		if not isinstance(value, str):
-			return ""
-		return value.strip()
+	TITLE_SIMILARITY_THRESHOLD = 0.80
+	ARTIST_SIMILARITY_THRESHOLD = 0.90
+	MAX_DURATION_DIFFERENCE_SECONDS = 10
 
 	@staticmethod
 	def _normalized_duration(value):
@@ -30,11 +28,11 @@ class LyricsCandidateSelector:
 		if not candidate.get("plainLyrics") and not candidate.get("syncedLyrics"):
 			return None
 
-		candidate_title = LyricsCandidateSelector._text_or_empty(
-			candidate.get("trackName")
+		candidate_title = (
+			TextUtils.clean_optional_text(candidate.get("trackName")) or ""
 		)
-		candidate_artist = LyricsCandidateSelector._text_or_empty(
-			candidate.get("artistName")
+		candidate_artist = (
+			TextUtils.clean_optional_text(candidate.get("artistName")) or ""
 		)
 		if not candidate_title or not candidate_artist:
 			return None
@@ -45,13 +43,17 @@ class LyricsCandidateSelector:
 			MusicMatching.base_track_title(title)
 			== MusicMatching.base_track_title(candidate_title)
 		)
-		if not base_title_equal and title_similarity < 0.84:
+		if (
+			not base_title_equal
+			and title_similarity
+			< LyricsCandidateSelector.TITLE_SIMILARITY_THRESHOLD
+		):
 			return None
-		if artist_similarity < 0.85:
+		if artist_similarity < LyricsCandidateSelector.ARTIST_SIMILARITY_THRESHOLD:
 			return None
 
-		candidate_album = LyricsCandidateSelector._text_or_empty(
-			candidate.get("albumName")
+		candidate_album = (
+			TextUtils.clean_optional_text(candidate.get("albumName")) or ""
 		)
 		album_equal = False
 		album_similarity = 0.0
@@ -70,7 +72,10 @@ class LyricsCandidateSelector:
 		)
 		duration_close = False
 		if duration is not None and candidate_duration is not None:
-			duration_close = abs(duration - candidate_duration) <= 3
+			duration_close = (
+				abs(duration - candidate_duration)
+				<= LyricsCandidateSelector.MAX_DURATION_DIFFERENCE_SECONDS
+			)
 
 		return (
 			base_title_equal,

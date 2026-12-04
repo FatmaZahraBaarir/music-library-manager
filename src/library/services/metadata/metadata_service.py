@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from library.models.track import AudioFormat, Track
-from library.services.file.filter.file_filtrer import FileFiltrer
+from library.services.file.filter.file_filter import FileFilter
 from library.services.metadata.reader.metadata_reader import MetadataReader
 from library.services.metadata.writer.metadata_writer import MetadataWriter
 
@@ -42,10 +42,10 @@ class MetadataService:
 		@rtype AudioFormat
 		@raise ValueError Si le fichier n'est ni un MP3 ni un FLAC valide.
 		"""
-		if FileFiltrer.is_mp3_file(file_path):
+		if FileFilter.is_mp3_file(file_path):
 			return AudioFormat.MP3
 
-		if FileFiltrer.is_flac_file(file_path):
+		if FileFilter.is_flac_file(file_path):
 			return AudioFormat.FLAC
 
 		raise ValueError(

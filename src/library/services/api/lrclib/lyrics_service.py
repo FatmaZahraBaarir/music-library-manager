@@ -2,10 +2,10 @@ import time
 
 import requests
 
+from library.services.api.lrclib.lyrics_candidate_selector import LyricsCandidateSelector
 from library.services.common.http_utils import retry_delay
-from library.services.common.lyrics_candidate_selector import LyricsCandidateSelector
 from library.services.common.music_matching import MusicMatching
-from library.services.common.text_validation import normalize_required_text
+from library.services.common.text_utils import TextUtils
 
 
 class LyricsService:
@@ -38,22 +38,14 @@ class LyricsService:
 		self.sleep_function = time.sleep if sleep_function is None else sleep_function
 
 	@staticmethod
-	def _optional_lyrics(value):
-		"""@brief Nettoie une valeur de paroles facultative."""
-		if not isinstance(value, str):
-			return None
-		lyrics = value.strip()
-		return lyrics if lyrics else None
-
-	@staticmethod
 	def _lyrics_from_record(data):
 		"""@brief Extrait les paroles utilisables d'un résultat LRCLIB."""
 		if not isinstance(data, dict) or data.get("instrumental") is True:
 			return None
-		plain_lyrics = LyricsService._optional_lyrics(data.get("plainLyrics"))
+		plain_lyrics = TextUtils.clean_optional_text(data.get("plainLyrics"))
 		if plain_lyrics is not None:
 			return plain_lyrics
-		return LyricsService._optional_lyrics(data.get("syncedLyrics"))
+		return TextUtils.clean_optional_text(data.get("syncedLyrics"))
 
 	def _request(self, url, params):
 		"""@brief Exécute un appel LRCLIB avec une seule nouvelle tentative."""
@@ -126,9 +118,9 @@ class LyricsService:
 		@rtype str ou None
 		@raise ValueError Si les paramètres ou la réponse réseau sont invalides.
 		"""
-		title = normalize_required_text(title, "titre")
-		artist = normalize_required_text(artist, "artiste")
-		album_title = normalize_required_text(album_title, "album")
+		title = TextUtils.clean_required_text(title, "titre")
+		artist = TextUtils.clean_required_text(artist, "artiste")
+		album_title = TextUtils.clean_required_text(album_title, "album")
 		duration = self._duration_value(duration_seconds)
 		base_params = {
 			"track_name": title,

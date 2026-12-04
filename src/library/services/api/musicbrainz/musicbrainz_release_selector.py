@@ -1,16 +1,13 @@
 from library.services.common.music_matching import MusicMatching
+from library.services.common.text_utils import TextUtils
 
 
 class MusicBrainzReleaseSelector:
 	"""@brief Sélectionne une release MusicBrainz sans conserver d'état."""
 
-	@staticmethod
-	def first_text(value):
-		"""@brief Retourne une chaîne nettoyée ou None."""
-		if value is None:
-			return None
-		text = str(value).strip()
-		return text if text else None
+	TITLE_SIMILARITY_THRESHOLD = 0.80
+	ARTIST_SIMILARITY_THRESHOLD = 0.80
+	OFFICIAL_STATUS = "official"
 
 	@staticmethod
 	def artist_name(data, default=None):
@@ -29,7 +26,7 @@ class MusicBrainzReleaseSelector:
 			return " & ".join(name for name in names if name) or default
 
 		phrase = data.get("artist-credit-phrase") if isinstance(data, dict) else None
-		return MusicBrainzReleaseSelector.first_text(phrase) or default
+		return TextUtils.clean_optional_text(phrase) or default
 
 	@staticmethod
 	def _release_score(release):
@@ -44,16 +41,16 @@ class MusicBrainzReleaseSelector:
 		"""@brief Vérifie l'identité exacte d'une édition officielle."""
 		if not isinstance(release, dict):
 			return False
-		release_title = MusicBrainzReleaseSelector.first_text(release.get("title"))
+		release_title = TextUtils.clean_optional_text(release.get("title"))
 		release_artist = MusicBrainzReleaseSelector.artist_name(release)
-		status = MusicBrainzReleaseSelector.first_text(release.get("status"))
+		status = TextUtils.clean_optional_text(release.get("status"))
 		return (
 			release_title is not None
 			and release_artist is not None
 			and status is not None
 			and release_title.casefold() == album_title.casefold()
 			and release_artist.casefold() == artist.casefold()
-			and status.casefold() == "official"
+			and status.casefold() == MusicBrainzReleaseSelector.OFFICIAL_STATUS
 		)
 
 	@staticmethod
@@ -61,12 +58,12 @@ class MusicBrainzReleaseSelector:
 		"""@brief Classe une édition officielle proche des métadonnées locales."""
 		if not isinstance(release, dict):
 			return None
-		status = MusicBrainzReleaseSelector.first_text(release.get("status"))
-		release_title = MusicBrainzReleaseSelector.first_text(release.get("title"))
+		status = TextUtils.clean_optional_text(release.get("status"))
+		release_title = TextUtils.clean_optional_text(release.get("title"))
 		release_artist = MusicBrainzReleaseSelector.artist_name(release)
 		if (
 			status is None
-			or status.casefold() != "official"
+			or status.casefold() != MusicBrainzReleaseSelector.OFFICIAL_STATUS
 			or release_title is None
 			or release_artist is None
 		):
@@ -78,9 +75,16 @@ class MusicBrainzReleaseSelector:
 			MusicMatching.base_album_title(album_title)
 			== MusicMatching.base_album_title(release_title)
 		)
-		if not base_title_equal and title_similarity < 0.82:
+		if (
+			not base_title_equal
+			and title_similarity
+			< MusicBrainzReleaseSelector.TITLE_SIMILARITY_THRESHOLD
+		):
 			return None
-		if artist_similarity < 0.85:
+		if (
+			artist_similarity
+			< MusicBrainzReleaseSelector.ARTIST_SIMILARITY_THRESHOLD
+		):
 			return None
 		return (
 			base_title_equal,

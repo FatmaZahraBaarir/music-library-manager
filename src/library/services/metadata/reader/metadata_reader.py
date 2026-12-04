@@ -3,6 +3,7 @@ from mutagen.flac import FLAC
 from mutagen.mp3 import MP3
 
 from library.models.metadata import Metadata
+from library.services.common.text_utils import TextUtils
 
 
 class MetadataReader:
@@ -10,7 +11,7 @@ class MetadataReader:
 	@brief Extrait les métadonnées des fichiers MP3 et FLAC déjà validés.
 
 	Cette classe ne vérifie ni l'extension ni le type MIME. Cette validation
-	appartient au MetadataService avec l'aide de FileFiltrer.
+	appartient au MetadataService avec l'aide de FileFilter.
 	"""
 
 	@staticmethod
@@ -28,8 +29,7 @@ class MetadataReader:
 			if not value:
 				return None
 			value = value[0]
-		text = str(value).strip()
-		return text if text else None
+		return TextUtils.clean_optional_text(str(value))
 
 	@staticmethod
 	def _parse_number(value):

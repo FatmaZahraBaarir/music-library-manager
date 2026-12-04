@@ -1,13 +1,13 @@
 from pathlib import Path
 
-from library.services.file.filter.file_filtrer import FileFiltrer
+from library.services.file.filter.file_filter import FileFilter
 
 
 class FileService:
 	"""
 	@brief Explore les dossiers et sélectionne les fichiers audio valides.
 
-	La validation de l'extension et du type MIME est déléguée à FileFiltrer.
+	La validation de l'extension et du type MIME est déléguée à FileFilter.
 	"""
 
 	@staticmethod
@@ -38,8 +38,8 @@ class FileService:
 					continue
 
 				if (
-					FileFiltrer.is_mp3_file(file_path)
-					or FileFiltrer.is_flac_file(file_path)
+					FileFilter.is_mp3_file(file_path)
+					or FileFilter.is_flac_file(file_path)
 				):
 					audio_files.append(file_path)
 		except OSError as error:

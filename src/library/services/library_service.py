@@ -5,6 +5,7 @@ from library.models.album import Album
 from library.models.cover import Cover
 from library.models.playlist import Playlist
 from library.models.track import Track
+from library.services.common.text_utils import TextUtils
 
 
 class LibraryService(LibraryInterface):
@@ -180,20 +181,20 @@ class LibraryService(LibraryInterface):
 		if not isinstance(track, Track):
 			raise ValueError("La recherche d'album attend un objet Track.")
 
-		artist = track.metadata.artist
-		album_title = track.metadata.album_title
-		if not isinstance(artist, str) or not artist.strip():
+		artist = TextUtils.clean_optional_text(track.metadata.artist)
+		album_title = TextUtils.clean_optional_text(track.metadata.album_title)
+		if artist is None:
 			raise ValueError(
 				"Impossible de rechercher l'album : l'artiste est absent."
 			)
-		if not isinstance(album_title, str) or not album_title.strip():
+		if album_title is None:
 			raise ValueError(
 				"Impossible de rechercher l'album : le titre est absent."
 			)
 
 		album = self.album_service.get_album(
-			artist=artist.strip(),
-			album_title=album_title.strip(),
+			artist=artist,
+			album_title=album_title,
 		)
 		track.album = album
 		return album
@@ -201,16 +202,16 @@ class LibraryService(LibraryInterface):
 	@staticmethod
 	def _create_partial_album_for_track(track):
 		"""@brief Crée un album local si les métadonnées nécessaires existent."""
-		artist = track.metadata.artist
-		album_title = track.metadata.album_title
-		if not isinstance(artist, str) or not artist.strip():
+		artist = TextUtils.clean_optional_text(track.metadata.artist)
+		album_title = TextUtils.clean_optional_text(track.metadata.album_title)
+		if artist is None:
 			return None
-		if not isinstance(album_title, str) or not album_title.strip():
+		if album_title is None:
 			return None
 		year = track.metadata.year
 		return Album(
-			title=album_title.strip(),
-			artist=artist.strip(),
+			title=album_title,
+			artist=artist,
 			release_date=str(year) if year is not None else None,
 		)
 

@@ -1,6 +1,6 @@
 from library.services.api.lrclib.lyrics_service import LyricsService
 from library.services.api.musicbrainz.musicbrainz_service import MusicBrainzService
-from library.services.common.text_validation import normalize_required_text
+from library.services.common.text_utils import TextUtils
 
 
 class AlbumService:
@@ -45,8 +45,8 @@ class AlbumService:
 		@rtype Album
 		@raise ValueError Si l'album ne peut pas être récupéré.
 		"""
-		artist = normalize_required_text(artist, "artiste")
-		album_title = normalize_required_text(album_title, "album")
+		artist = TextUtils.clean_required_text(artist, "artiste")
+		album_title = TextUtils.clean_required_text(album_title, "album")
 		key = self._cache_key(artist, album_title)
 		if key in self.album_cache:
 			return self.album_cache[key]

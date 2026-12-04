@@ -4,11 +4,11 @@ import requests
 
 from library.models.album import Album
 from library.models.album_track_info import AlbumTrackInfo
-from library.services.common.musicbrainz_release_selector import (
+from library.services.api.musicbrainz.musicbrainz_release_selector import (
 	MusicBrainzReleaseSelector,
 )
 from library.services.common.http_utils import retry_delay
-from library.services.common.text_validation import normalize_required_text
+from library.services.common.text_utils import TextUtils
 
 
 class MusicBrainzService:
@@ -149,9 +149,9 @@ class MusicBrainzService:
 				recording = track.get("recording")
 				if not isinstance(recording, dict):
 					recording = {}
-				title = MusicBrainzReleaseSelector.first_text(track.get("title"))
+				title = TextUtils.clean_optional_text(track.get("title"))
 				if title is None:
-					title = MusicBrainzReleaseSelector.first_text(recording.get("title"))
+					title = TextUtils.clean_optional_text(recording.get("title"))
 				if title is None:
 					continue
 				track_artist = MusicBrainzReleaseSelector.artist_name(track)
@@ -184,8 +184,8 @@ class MusicBrainzService:
 		@rtype Album
 		@raise ValueError Si les paramètres, le réseau ou la réponse sont invalides.
 		"""
-		artist = normalize_required_text(artist, "artiste")
-		album_title = normalize_required_text(album_title, "album")
+		artist = TextUtils.clean_required_text(artist, "artiste")
+		album_title = TextUtils.clean_required_text(album_title, "album")
 		escaped_album = self._escape_query_value(album_title)
 		escaped_artist = self._escape_query_value(artist)
 		exact_query = (
@@ -210,7 +210,7 @@ class MusicBrainzService:
 				artist,
 				album_title,
 			)
-		release_id = MusicBrainzReleaseSelector.first_text(selected_release.get("id"))
+		release_id = TextUtils.clean_optional_text(selected_release.get("id"))
 		if release_id is None:
 			raise ValueError("La release MusicBrainz ne possède aucun identifiant.")
 
@@ -220,12 +220,12 @@ class MusicBrainzService:
 		)
 		album_artist = MusicBrainzReleaseSelector.artist_name(release, artist)
 		return Album(
-			title=MusicBrainzReleaseSelector.first_text(release.get("title")) or album_title,
+			title=TextUtils.clean_optional_text(release.get("title")) or album_title,
 			artist=album_artist,
 			musicbrainz_id=release_id,
-			release_date=MusicBrainzReleaseSelector.first_text(release.get("date")),
-			country=MusicBrainzReleaseSelector.first_text(release.get("country")),
-			status=MusicBrainzReleaseSelector.first_text(release.get("status")),
-			barcode=MusicBrainzReleaseSelector.first_text(release.get("barcode")),
+			release_date=TextUtils.clean_optional_text(release.get("date")),
+			country=TextUtils.clean_optional_text(release.get("country")),
+			status=TextUtils.clean_optional_text(release.get("status")),
+			barcode=TextUtils.clean_optional_text(release.get("barcode")),
 			tracks=self._build_tracks(release, album_artist),
 		)
