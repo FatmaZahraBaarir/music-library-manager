@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 class MusicMatching:
 	"""@brief Regroupe les comparaisons musicales sans conserver d'état."""
 
+	# Retire seulement une mention d'edition placee a la fin du titre.
 	ALBUM_EDITION_SUFFIX_PATTERN = re.compile(
 		r"""
 		^(?P<title>.+?)
@@ -48,8 +49,10 @@ class MusicMatching:
 	@staticmethod
 	def _text_without_accents(value):
 		"""@brief Retire la casse et les accents en conservant la ponctuation."""
+		# Une valeur non textuelle devient une chaine vide pour simplifier les appels.
 		if not isinstance(value, str):
 			return ""
+		# NFKD separe les lettres de leurs marques d'accentuation.
 		normalized = unicodedata.normalize("NFKD", value.casefold())
 		return "".join(
 			character
@@ -67,6 +70,7 @@ class MusicMatching:
 		@return Texte sans casse, accents ni ponctuation superflue.
 		@rtype str
 		"""
+		# La ponctuation devient un espace pour conserver la separation des mots.
 		without_accents = MusicMatching._text_without_accents(value)
 		without_punctuation = re.sub(r"[^\w]+", " ", without_accents)
 		return " ".join(without_punctuation.split())
@@ -75,6 +79,7 @@ class MusicMatching:
 	def _text_before_marker(value, markers):
 		"""@brief Retire seulement un suffixe de version connu."""
 		normalized = MusicMatching.normalize_music_text(value)
+		# Le premier marqueur reconnu indique le debut du suffixe a retirer.
 		for marker in markers:
 			match = re.search(rf"\s{re.escape(marker)}(?:\s|$)", normalized)
 			if match is not None:
@@ -84,12 +89,15 @@ class MusicMatching:
 	@staticmethod
 	def base_album_title(value):
 		"""@brief Retourne le titre sans suffixe d'édition reconnu par regex."""
+		# La regex travaille sans accents mais conserve encore la ponctuation utile.
 		text_without_accents = MusicMatching._text_without_accents(value).strip()
 		match = MusicMatching.ALBUM_EDITION_SUFFIX_PATTERN.fullmatch(
 			text_without_accents
 		)
 		if match is None:
+			# Un titre sans suffixe connu est seulement normalise.
 			return MusicMatching.normalize_music_text(value)
+		# Le groupe title contient la partie situee avant la mention d'edition.
 		return MusicMatching.normalize_music_text(match.group("title"))
 
 	@staticmethod
@@ -107,4 +115,5 @@ class MusicMatching:
 		second_text = MusicMatching.normalize_music_text(second)
 		if not first_text or not second_text:
 			return 0.0
+		# SequenceMatcher renvoie une valeur comprise entre zero et un.
 		return SequenceMatcher(None, first_text, second_text).ratio()

@@ -24,6 +24,7 @@ class FileService:
 		"""
 		directory = Path(directory_path)
 
+		# L'existence est verifiee avant le type pour produire une erreur precise.
 		if not directory.exists():
 			raise ValueError("Le dossier à explorer n'existe pas.")
 
@@ -33,18 +34,22 @@ class FileService:
 		audio_files = []
 
 		try:
+			# rglob parcourt aussi les sous-dossiers de la bibliotheque.
 			for file_path in directory.rglob("*"):
 				if not file_path.is_file():
 					continue
 
+				# Le filtre confirme a la fois l'extension et le contenu du fichier.
 				if (
 					FileFilter.is_mp3_file(file_path)
 					or FileFilter.is_flac_file(file_path)
 				):
 					audio_files.append(file_path)
 		except OSError as error:
+			# Une erreur d'acces a un sous-dossier devient une erreur metier lisible.
 			raise ValueError(
 				"Impossible d'explorer complètement le dossier."
 			) from error
 
+		# Le tri rend l'ordre stable entre la CLI, la GUI et les tests.
 		return sorted(audio_files, key=lambda path: str(path).lower())

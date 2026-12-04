@@ -27,10 +27,12 @@ class MetadataInputService:
 			value,
 			field_name,
 		)
+		# Une saisie vide devient None pour laisser le tag existant inchange.
 		if normalized_value is None:
 			return None
 
 		try:
+			# int refuse les textes non numeriques avant la verification du signe.
 			parsed_value = int(normalized_value)
 		except ValueError as error:
 			raise ValueError(
@@ -38,6 +40,7 @@ class MetadataInputService:
 			) from error
 
 		if parsed_value <= 0:
+			# Les numeros de piste et les annees doivent etre strictement positifs.
 			raise ValueError(
 				f"Le champ {field_name} doit être strictement positif."
 			)
@@ -69,6 +72,7 @@ class MetadataInputService:
 		@rtype Metadata
 		@raise ValueError Si une valeur ne respecte pas le format attendu.
 		"""
+		# Tous les champs sont nettoyes avant la creation de l'objet metier.
 		return Metadata(
 			title=TextUtils.clean_optional_text(title_text, "titre"),
 			artist=TextUtils.clean_optional_text(artist_text, "artiste"),

@@ -43,6 +43,8 @@ class LibraryService(LibraryInterface):
 		@param cover_service Service de pochettes, ou None pour le service réel.
 		@type cover_service CoverService ou None
 		"""
+		# Les imports locaux retardent la creation des services techniques.
+		# L'injection reste possible pour remplacer ces services dans les tests.
 		if file_service is None:
 			from library.services.file.file_service import FileService
 			file_service = FileService()
@@ -72,6 +74,7 @@ class LibraryService(LibraryInterface):
 		self.audio_service = audio_service
 		self.album_service = album_service
 		self.cover_service = cover_service
+		# La facade conserve les services pour deleguer chaque responsabilite.
 
 	def find_audio_files(self, directory_path):
 		"""
@@ -143,6 +146,7 @@ class LibraryService(LibraryInterface):
 			track_number_text=track_number_text,
 			year_text=year_text,
 		)
+		# La meme methode de sauvegarde est partagee par la CLI et la GUI.
 		return self.update_metadata(file_path, metadata)
 
 	def read_track(self, file_path):
@@ -160,6 +164,7 @@ class LibraryService(LibraryInterface):
 		"""Recherche les paroles du fichier local sans charger son album."""
 		if not isinstance(track, Track):
 			raise ValueError("La recherche de paroles attend un objet Track.")
+		# Les metadonnees locales suffisent pour interroger directement LRCLIB.
 		track.lyrics = self.album_service.lyrics_service.get_lyrics(
 			title=track.metadata.title,
 			artist=track.metadata.artist,
@@ -196,12 +201,14 @@ class LibraryService(LibraryInterface):
 			artist=artist,
 			album_title=album_title,
 		)
+		# L'album trouve est conserve directement dans le morceau local.
 		track.album = album
 		return album
 
 	@staticmethod
 	def _create_partial_album_for_track(track):
 		"""@brief Crée un album local si les métadonnées nécessaires existent."""
+		# Cet album minimal permet d'associer une pochette sans appel distant.
 		artist = TextUtils.clean_optional_text(track.metadata.artist)
 		album_title = TextUtils.clean_optional_text(track.metadata.album_title)
 		if artist is None:
@@ -228,9 +235,11 @@ class LibraryService(LibraryInterface):
 		if not isinstance(track, Track):
 			raise ValueError("La recherche de pochette attend un objet Track.")
 		if track.album is not None and track.album.cover is not None:
+			# Une pochette deja associee est renvoyee sans nouvelle recherche.
 			return track.album.cover
 
 		cover = self.cover_service.find_local_cover(track)
+		# Une pochette locale est prioritaire et evite un appel distant inutile.
 		if cover is not None:
 			if track.album is None:
 				track.album = self._create_partial_album_for_track(track)
@@ -239,6 +248,7 @@ class LibraryService(LibraryInterface):
 			return cover
 
 		if track.album is None or not track.album.musicbrainz_id:
+			# Une pochette distante exige d'abord l'identifiant MusicBrainz.
 			self.fetch_album_for_track(track)
 		return self.cover_service.download_cover(track.album)
 
@@ -260,14 +270,17 @@ class LibraryService(LibraryInterface):
 			raise ValueError("La sauvegarde attend un objet Cover.")
 
 		previous_validation = cover.is_validated
+		# La confirmation est temporaire tant que l'ecriture n'a pas reussi.
 		cover.is_validated = True
 		try:
 			output_path = self.cover_service.save_cover(track, cover)
 		except Exception:
+			# Restaure l'etat initial si la sauvegarde ne peut pas aboutir.
 			cover.is_validated = previous_validation
 			raise
 
 		if track.album is None:
+			# Une pochette sauvegardee reste rattachee a un album local minimal.
 			track.album = self._create_partial_album_for_track(track)
 		if track.album is not None:
 			track.album.cover = cover
@@ -283,6 +296,7 @@ class LibraryService(LibraryInterface):
 		@rtype list de Track
 		"""
 		audio_files = self.find_audio_files(directory_path)
+		# Chaque chemin valide devient un Track avec ses metadonnees et sa duree.
 		return [self.read_track(file_path) for file_path in audio_files]
 
 	def create_empty_playlist(self, name):
@@ -336,6 +350,7 @@ class LibraryService(LibraryInterface):
 		output_path="default_playlist.xspf",
 	):
 		"""Explore un dossier puis sauvegarde les morceaux dans une playlist XSPF."""
+		# Le nom du fichier devient le nom initial de la playlist.
 		output_path = Path(output_path)
 		tracks = self.scan_library(directory_path)
 		playlist = Playlist(output_path.stem, tracks=tracks)
@@ -359,6 +374,7 @@ class LibraryService(LibraryInterface):
 		@return Morceau validé dont la lecture a démarré.
 		@rtype Track
 		"""
+		# La lecture des metadonnees valide aussi le fichier avant de le jouer.
 		track = self.read_track(file_path)
 		self.audio_service.play_track(track)
 		return track
@@ -379,6 +395,7 @@ class LibraryService(LibraryInterface):
 			self.read_track(track.file_path)
 			for track in playlist.tracks
 		]
+		# La copie validee protege le lecteur contre des pistes devenues invalides.
 		validated_playlist = Playlist(
 			playlist.name,
 			file_path=playlist.file_path,

@@ -24,6 +24,7 @@ class MetadataService:
 		@type metadata_writer MetadataWriter ou None
 		"""
 		if metadata_reader is None:
+			# Le lecteur reel est remplace facilement par un faux dans les tests.
 			metadata_reader = MetadataReader()
 		if metadata_writer is None:
 			metadata_writer = MetadataWriter()
@@ -42,6 +43,7 @@ class MetadataService:
 		@rtype AudioFormat
 		@raise ValueError Si le fichier n'est ni un MP3 ni un FLAC valide.
 		"""
+		# MP3 est teste avant FLAC, puis tout autre contenu est refuse.
 		if FileFilter.is_mp3_file(file_path):
 			return AudioFormat.MP3
 
@@ -65,6 +67,7 @@ class MetadataService:
 		@raise ValueError Si le fichier n'est ni un MP3 ni un FLAC valide.
 		"""
 		if audio_format is None:
+			# Le format fourni evite une seconde detection pendant read_track.
 			audio_format = self._detect_format(file_path)
 
 		if audio_format == AudioFormat.MP3:
@@ -88,11 +91,13 @@ class MetadataService:
 		"""
 		audio_format = self._detect_format(file_path)
 
+		# Le writer adapte les tags au format ID3 ou Vorbis.
 		if audio_format == AudioFormat.MP3:
 			self.metadata_writer.write_mp3(file_path, metadata)
 		else:
 			self.metadata_writer.write_flac(file_path, metadata)
 
+		# La relecture confirme les valeurs reellement enregistrees sur le disque.
 		return self.read_metadata(file_path)
 
 	def read_track(self, file_path):
@@ -105,9 +110,11 @@ class MetadataService:
 		@rtype Track
 		@raise ValueError Si le fichier n'est pas un MP3 ou un FLAC valide.
 		"""
+		# Le format est detecte une seule fois puis partage avec la lecture des tags.
 		audio_format = self._detect_format(file_path)
 		metadata = self.read_metadata(file_path, audio_format)
 
+		# La duree vient des informations audio et non des tags utilisateur.
 		if audio_format == AudioFormat.MP3:
 			duration_seconds = self.metadata_reader.read_mp3_duration(file_path)
 		else:

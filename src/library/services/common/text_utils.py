@@ -14,14 +14,17 @@ class TextUtils:
 		@rtype str ou None
 		@raise ValueError Si un nom de champ est fourni et que le type est invalide.
 		"""
+		# None represente volontairement une valeur absente.
 		if value is None:
 			return None
 		if not isinstance(value, str):
+			# Un nom de champ demande une erreur explicite pour les saisies utilisateur.
 			if field_name is not None:
 				raise ValueError(
 					f"Le champ {field_name} doit être une chaîne de caractères."
 				)
 			return None
+		# Une chaine composee seulement d'espaces devient aussi une valeur absente.
 		cleaned_value = value.strip()
 		return cleaned_value if cleaned_value else None
 
@@ -38,6 +41,7 @@ class TextUtils:
 		@rtype str
 		@raise ValueError Si la valeur n'est pas une chaîne non vide.
 		"""
+		# Reutilise le nettoyage facultatif avant de rendre la valeur obligatoire.
 		cleaned_value = TextUtils.clean_optional_text(value)
 		if cleaned_value is None:
 			raise ValueError(f"Le champ {field_name} est obligatoire.")
