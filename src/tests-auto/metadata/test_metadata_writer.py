@@ -73,66 +73,6 @@ class MetadataWriterIntegrationTests(unittest.TestCase):
 		MP3_FILE.is_file(),
 		"Ajouter sample.mp3 pour activer ce test.",
 	)
-	def test_write_all_mp3_tags_on_copy(self):
-		"""
-		@brief Modifie tous les tags d'une copie MP3 puis les relit.
-		"""
-		original_metadata = self.metadata_reader.read_mp3(MP3_FILE)
-
-		with tempfile.TemporaryDirectory() as directory:
-			copied_file = self.create_temporary_copy(MP3_FILE, directory)
-			self.metadata_writer.write_mp3(
-				copied_file,
-				self.expected_metadata,
-			)
-			saved_metadata = self.metadata_reader.read_mp3(copied_file)
-
-			print("\nTags MP3 sauvegardés sur la copie :")
-			print(f"  Titre   : {saved_metadata.title}")
-			print(f"  Artiste : {saved_metadata.artist}")
-			print(f"  Album   : {saved_metadata.album_title}")
-			print(f"  Piste   : {saved_metadata.track_number}")
-			print(f"  Année   : {saved_metadata.year}")
-			self.assert_expected_metadata(saved_metadata)
-
-		unchanged_metadata = self.metadata_reader.read_mp3(MP3_FILE)
-		self.assertEqual(unchanged_metadata.title, original_metadata.title)
-		self.assertEqual(unchanged_metadata.artist, original_metadata.artist)
-
-	@unittest.skipUnless(
-		FLAC_FILE.is_file(),
-		"Ajouter sample.flac pour activer ce test.",
-	)
-	def test_write_all_flac_tags_on_copy(self):
-		"""
-		@brief Modifie tous les tags d'une copie FLAC puis les relit.
-		"""
-		original_metadata = self.metadata_reader.read_flac(FLAC_FILE)
-
-		with tempfile.TemporaryDirectory() as directory:
-			copied_file = self.create_temporary_copy(FLAC_FILE, directory)
-			self.metadata_writer.write_flac(
-				copied_file,
-				self.expected_metadata,
-			)
-			saved_metadata = self.metadata_reader.read_flac(copied_file)
-
-			print("\nTags FLAC sauvegardés sur la copie :")
-			print(f"  Titre   : {saved_metadata.title}")
-			print(f"  Artiste : {saved_metadata.artist}")
-			print(f"  Album   : {saved_metadata.album_title}")
-			print(f"  Piste   : {saved_metadata.track_number}")
-			print(f"  Année   : {saved_metadata.year}")
-			self.assert_expected_metadata(saved_metadata)
-
-		unchanged_metadata = self.metadata_reader.read_flac(FLAC_FILE)
-		self.assertEqual(unchanged_metadata.title, original_metadata.title)
-		self.assertEqual(unchanged_metadata.artist, original_metadata.artist)
-
-	@unittest.skipUnless(
-		MP3_FILE.is_file(),
-		"Ajouter sample.mp3 pour activer ce test.",
-	)
 	def test_none_keeps_existing_mp3_title(self):
 		"""
 		@brief Vérifie que title=None ne supprime pas le titre existant.

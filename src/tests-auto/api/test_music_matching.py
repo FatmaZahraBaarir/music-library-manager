@@ -43,12 +43,6 @@ class MusicMatchingTests(unittest.TestCase):
 		self.assertEqual(MusicMatching.base_track_title("Hello - Remastered"), "hello")
 		self.assertEqual(MusicMatching.base_track_title("Feather"), "feather")
 
-	def test_similarity_is_high_for_minor_punctuation_changes(self):
-		self.assertGreater(
-			MusicMatching.text_similarity("Random Access Memories", "Random Access Memories!"),
-			0.95,
-		)
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

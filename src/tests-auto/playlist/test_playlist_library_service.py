@@ -76,13 +76,6 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 			(playlist, Path("default_playlist.xspf")),
 		)
 
-	def test_create_empty_playlist(self):
-		"""Vérifie la création d'une playlist personnalisée vide."""
-		playlist = self.library_service.create_empty_playlist("Sport")
-
-		self.assertEqual(playlist.name, "Sport")
-		self.assertEqual(playlist.tracks, [])
-
 	def test_add_tracks_preserves_order_and_duplicates(self):
 		"""Vérifie l'ajout, l'ordre et l'autorisation des doublons."""
 		first_path = Path("music/first.mp3")

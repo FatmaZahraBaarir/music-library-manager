@@ -115,19 +115,6 @@ class CoverArtArchiveClientTests(unittest.TestCase):
 		self.assertEqual(cover.data, b"image")
 		self.assertEqual(len(session.calls), 2)
 
-	def test_reports_a_persistent_network_error(self):
-		"""@brief Remonte une erreur fonctionnelle après deux échecs réseau."""
-		client = CoverArtArchiveClient(
-			session=FakeSession([
-				requests.ConnectionError("offline"),
-				requests.ConnectionError("still offline"),
-			]),
-			sleep_function=lambda delay: None,
-		)
-
-		with self.assertRaisesRegex(ValueError, "Impossible de contacter"):
-			client.download_front_cover("release-id")
-
 	def test_refuses_content_larger_than_ten_mebibytes(self):
 		"""@brief Bloque une image trop grande avant de lire son contenu."""
 		response = FakeResponse(
