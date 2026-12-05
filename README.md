@@ -30,7 +30,7 @@ L'application permet de gérer une bibliothèque musicale composée de fichiers 
 - refus d'un fichier qui ne possède pas l'extension `.xspf` ;
 - refus d'un fichier contenant un XML invalide ;
 - refus d'un XML qui ne contient pas une playlist XSPF valide ;
-- accès à la sauvegarde et à l'ouverture XSPF depuis `LibraryService` ;
+- accès à la sauvegarde et à l'ouverture XSPF depuis `LibraryManager` ;
 - génération automatique de `default_playlist.xspf` depuis un dossier exploré ;
 - affichage et modification des métadonnées d'un fichier MP3 ou FLAC avec l'option CLI `-f` ;
 - lecture d'un fichier MP3 ou FLAC avec l'option CLI `-p` ;
@@ -40,11 +40,11 @@ L'application permet de gérer une bibliothèque musicale composée de fichiers 
 - progression ordonnée d'une playlist via le thread principal du CLI ou de la GUI ;
 - recherche d'une édition officielle d'album avec MusicBrainz ;
 - récupération des paroles de chaque piste avec LRCLIB ;
-- cache mémoire des albums et accès commun via `LibraryService` ;
+- cache mémoire des albums et accès commun via `LibraryManager` ;
 - affichage des informations d'album et consultation des paroles depuis le CLI avec `--album-info` et `--lyrics` ;
 - recherche d'une pochette dans le dossier ou dans les tags MP3/FLAC ;
 - téléchargement d'une candidate avec Cover Art Archive ;
-- validation JPEG/PNG, cache et sauvegarde avec un nom propre à chaque album via `LibraryService` ;
+- validation JPEG/PNG, cache et sauvegarde avec un nom propre à chaque album via `LibraryManager` ;
 - première structure de l'interface graphique ;
 - tests automatiques.
 
@@ -150,7 +150,7 @@ Ces tests vérifient actuellement :
 - le refus d'un fichier non-XSPF ;
 - le refus d'un XML invalide ;
 - le refus d'un contenu qui n'est pas une playlist XSPF valide.
-- la connexion entre `LibraryService` et `XspfService`.
+- la connexion entre `LibraryManager` et `XspfService`.
 - l'exploration d'un dossier suivie de la création de la playlist par défaut.
 
 ### Tests des arguments du CLI
@@ -221,7 +221,7 @@ Il permet de :
 
 ## Gestion des playlists personnalisées
 
-`LibraryService` fournit trois méthodes utilisables par l'interface graphique :
+`LibraryManager` fournit trois méthodes utilisables par l'interface graphique :
 
 - `create_empty_playlist` pour créer une playlist vide ;
 - `add_track_to_playlist` pour vérifier puis ajouter un MP3 ou un FLAC ;

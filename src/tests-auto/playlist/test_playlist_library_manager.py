@@ -9,7 +9,7 @@ if str(SRC_DIRECTORY) not in sys.path:
 	sys.path.insert(0, str(SRC_DIRECTORY))
 
 from library.models.playlist import Playlist
-from library.services.library_service import LibraryService
+from library.services.library_manager import LibraryManager
 
 
 class FakeXspfService:
@@ -44,12 +44,12 @@ class FakeMetadataService:
 		return self.tracks_by_path[file_path]
 
 
-class PlaylistLibraryServiceTests(unittest.TestCase):
-	"""Teste le lien entre LibraryService et XspfService."""
+class PlaylistLibraryManagerTests(unittest.TestCase):
+	"""Teste le lien entre LibraryManager et XspfService."""
 
 	def setUp(self):
 		self.xspf_service = FakeXspfService()
-		self.library_service = LibraryService(
+		self.library_service = LibraryManager(
 			file_service=object(),
 			metadata_service=object(),
 			metadata_input_service=object(),
@@ -60,7 +60,7 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 		"""Vérifie l'exploration puis la sauvegarde de la playlist par défaut."""
 		audio_files = [Path("music/a.mp3"), Path("music/b.flac")]
 		tracks = [object(), object()]
-		service = LibraryService(
+		service = LibraryManager(
 			file_service=FakeFileService(audio_files),
 			metadata_service=FakeMetadataService(dict(zip(audio_files, tracks))),
 			metadata_input_service=object(),
@@ -83,7 +83,7 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 		second_path = Path("other/first.mp3")
 		first_track = SimpleNamespace(file_path=first_path)
 		second_track = SimpleNamespace(file_path=second_path)
-		service = LibraryService(
+		service = LibraryManager(
 			file_service=object(),
 			metadata_service=FakeMetadataService({
 				first_path: first_track,
@@ -108,7 +108,7 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 
 	def test_invalid_file_is_not_added(self):
 		"""Vérifie qu'un fichier invalide n'est pas ajouté à la playlist."""
-		service = LibraryService(
+		service = LibraryManager(
 			file_service=object(),
 			metadata_service=FakeMetadataService({}),
 			metadata_input_service=object(),

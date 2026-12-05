@@ -389,8 +389,8 @@ def main(arguments=None, library_service=None):
 
 	try:
 		if library_service is None:
-			from library.services.library_service import LibraryService
-			library_service = LibraryService()
+			from library.services.library_manager import LibraryManager
+			library_service = LibraryManager()
 		if args.directory:
 			return process_directory(args, library_service)
 
