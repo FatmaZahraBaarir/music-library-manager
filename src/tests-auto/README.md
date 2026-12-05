@@ -5,12 +5,12 @@ Les tests sont classés par domaine fonctionnel.
 ```text
 tests-auto/
 ├── api/         # MusicBrainz, LRCLIB et orchestration des albums
-├── audio/       # lecteur, service audio et délégation par LibraryService
+├── audio/       # lecteur, service audio et délégation par LibraryManager
 ├── cli_tests/   # arguments, fichiers, dossiers et lecture audio du CLI
 ├── cover/       # extraction, téléchargement, validation et sauvegarde
 ├── file/        # exploration récursive et filtrage des fichiers
 ├── gui_tests/   # actions GUI testables sans ouvrir de fenêtre
-├── library_tests/ # façade commune LibraryService
+├── library_tests/ # façade commune LibraryManager
 ├── metadata/    # conversion, lecture et écriture des métadonnées
 ├── playlist/    # modèle de playlist, service XSPF et façade
 └── fixtures/

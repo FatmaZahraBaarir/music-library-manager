@@ -26,7 +26,7 @@ class MainWindow:
 		@param fenetre Fenêtre de l'application.
 		@type fenetre tkinter.Tk
 		@param library_service Service utilisé pour les fichiers, les métadonnées et la lecture.
-		@type library_service LibraryService
+		@type library_service LibraryManager
 		"""
 		self.fenetre = fenetre
 		self.library_service = library_service

@@ -30,7 +30,7 @@ La valeur `None` signifie qu’un champ ne doit pas être modifié, afin d’év
 
 ### Séparation entre les services, le CLI et la GUI
 
-Il fallait éviter que le CLI et la GUI utilisent directement tous les services techniques. Une façade commune a donc été créée avec `LibraryInterface` et `LibraryService`.
+Il fallait éviter que le CLI et la GUI utilisent directement tous les services techniques. Une façade commune a donc été créée avec `LibraryInterface` et `LibraryManager`.
 
 Cette organisation permet :
 

@@ -1,1 +1,1 @@
-"""Tests automatiques de la façade LibraryService."""
+"""Tests automatiques de la façade LibraryManager."""

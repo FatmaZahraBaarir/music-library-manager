@@ -14,7 +14,7 @@ from library.interfaces.library_interface import LibraryInterface
 from library.models.album import Album
 from library.models.metadata import Metadata
 from library.models.track import AudioFormat, Track
-from library.services.library_service import LibraryService
+from library.services.library_manager import LibraryManager
 
 
 AUDIO_DIRECTORY = Path(__file__).resolve().parents[1] / "fixtures" / "audio"
@@ -73,7 +73,7 @@ class FakeAlbumService:
 		return self.album
 
 
-class LibraryServiceTests(unittest.TestCase):
+class LibraryManagerTests(unittest.TestCase):
 	"""
 	@brief Vérifie le point d'entrée commun destiné au CLI et à la GUI.
 	"""
@@ -86,7 +86,7 @@ class LibraryServiceTests(unittest.TestCase):
 		self.file_service = FakeFileService(self.audio_files)
 		self.metadata_service = FakeMetadataService()
 		self.album_service = FakeAlbumService()
-		self.library_service = LibraryService(
+		self.library_service = LibraryManager(
 			file_service=self.file_service,
 			metadata_service=self.metadata_service,
 			album_service=self.album_service,
@@ -151,7 +151,7 @@ class LibraryServiceTests(unittest.TestCase):
 			shutil.copy2(MP3_FILE, mp3_copy)
 			shutil.copy2(FLAC_FILE, flac_copy)
 
-			tracks = LibraryService().scan_library(root)
+			tracks = LibraryManager().scan_library(root)
 
 			self.assertEqual(len(tracks), 2)
 			self.assertEqual(

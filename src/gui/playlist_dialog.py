@@ -19,7 +19,7 @@ class PlaylistDialog:
 		@param cadrePlaylist Cadre qui contient le formulaire.
 		@type cadrePlaylist tkinter.Frame
 		@param library_service Service de la bibliothèque.
-		@type library_service LibraryService
+		@type library_service LibraryManager
 		@param on_playlist_created Action qui reçoit la playlist après validation.
 		@param on_cancel Action appelée si l'utilisateur annule la création.
 		"""

@@ -10,7 +10,7 @@ from library.models.album import Album
 from library.models.cover import Cover
 from library.models.metadata import Metadata
 from library.models.track import AudioFormat, Track
-from library.services.library_service import LibraryService
+from library.services.library_manager import LibraryManager
 
 
 class FakeAlbumService:
@@ -55,11 +55,11 @@ class FakeCoverService:
 		return Path("cover.png")
 
 
-class CoverLibraryServiceTests(unittest.TestCase):
+class CoverLibraryManagerTests(unittest.TestCase):
 	"""@brief Vérifie l'accès aux pochettes par la façade commune."""
 
 	def _library_service(self, cover_service, album_service=None):
-		return LibraryService(
+		return LibraryManager(
 			file_service=object(),
 			metadata_service=object(),
 			metadata_input_service=object(),
