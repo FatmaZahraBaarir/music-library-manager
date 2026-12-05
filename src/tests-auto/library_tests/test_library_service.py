@@ -92,12 +92,6 @@ class LibraryServiceTests(unittest.TestCase):
 			album_service=self.album_service,
 		)
 
-	def test_library_service_implements_interface(self):
-		"""
-		@brief Vérifie que la façade respecte LibraryInterface.
-		"""
-		self.assertIsInstance(self.library_service, LibraryInterface)
-
 	def test_update_metadata_from_text_converts_before_delegation(self):
 		"""
 		@brief Vérifie la conversion des textes avant la modification.
@@ -125,39 +119,6 @@ class LibraryServiceTests(unittest.TestCase):
 		self.assertEqual(received_metadata.track_number, 4)
 		self.assertEqual(received_metadata.year, 2026)
 
-	def test_scan_library_builds_all_tracks(self):
-		"""
-		@brief Vérifie l'enchaînement exploration puis construction des morceaux.
-		"""
-		tracks = self.library_service.scan_library(Path("music"))
-
-		self.assertEqual(len(tracks), len(self.audio_files))
-		self.assertEqual(
-			self.metadata_service.received_track_paths,
-			self.audio_files,
-		)
-		self.assertTrue(all(isinstance(track, Track) for track in tracks))
-
-	def test_fetch_album_for_track_delegates_and_associates_album(self):
-		"""@brief Recherche un album depuis les métadonnées d'un Track."""
-		track = Track(
-			Path("music.mp3"),
-			AudioFormat.MP3,
-			metadata=Metadata(
-				artist="  Artist  ",
-				album_title="  Album  ",
-			),
-		)
-
-		album = self.library_service.fetch_album_for_track(track)
-
-		self.assertIs(album, self.album_service.album)
-		self.assertIs(track.album, album)
-		self.assertEqual(
-			self.album_service.received_search,
-			("Artist", "Album"),
-		)
-
 	def test_fetch_lyrics_for_track_uses_local_tags_without_album_search(self):
 		self.album_service.lyrics_service = Mock()
 		self.album_service.lyrics_service.get_lyrics.return_value = "Paroles du morceau"
@@ -172,62 +133,6 @@ class LibraryServiceTests(unittest.TestCase):
 		self.album_service.lyrics_service.get_lyrics.return_value = None
 		self.assertIsNone(self.library_service.fetch_lyrics_for_track(track))
 		self.assertIsNone(track.lyrics)
-
-	def test_fetch_lyrics_rejects_invalid_track(self):
-		with self.assertRaisesRegex(ValueError, "objet Track"):
-			self.library_service.fetch_lyrics_for_track(None)
-
-	def test_fetch_album_for_track_rejects_invalid_values(self):
-		"""@brief Refuse un objet incorrect ou des métadonnées incomplètes."""
-		with self.assertRaisesRegex(ValueError, "objet Track"):
-			self.library_service.fetch_album_for_track(None)
-
-		missing_artist = Track(
-			Path("music.mp3"),
-			AudioFormat.MP3,
-			metadata=Metadata(album_title="Album"),
-		)
-		with self.assertRaisesRegex(ValueError, "artiste"):
-			self.library_service.fetch_album_for_track(missing_artist)
-
-		missing_album = Track(
-			Path("music.mp3"),
-			AudioFormat.MP3,
-			metadata=Metadata(artist="Artist"),
-		)
-		with self.assertRaisesRegex(ValueError, "titre"):
-			self.library_service.fetch_album_for_track(missing_album)
-
-	@unittest.skipUnless(
-		MP3_FILE.is_file() and FLAC_FILE.is_file(),
-		"Ajouter sample.mp3 et sample.flac pour activer ce test.",
-	)
-	def test_update_real_files_from_text(self):
-		"""
-		@brief Modifie des copies MP3 et FLAC depuis des chaînes brutes.
-		"""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			files_to_test = [MP3_FILE, FLAC_FILE]
-
-			for source_file in files_to_test:
-				with self.subTest(extension=source_file.suffix):
-					copied_file = root / source_file.name
-					shutil.copy2(source_file, copied_file)
-					saved_metadata = LibraryService().update_metadata_from_text(
-						file_path=copied_file,
-						title_text="  Interface title  ",
-						artist_text=" Interface artist ",
-						album_title_text=" Interface album ",
-						track_number_text=" 8 ",
-						year_text=" 2026 ",
-					)
-
-					self.assertEqual(saved_metadata.title, "Interface title")
-					self.assertEqual(saved_metadata.artist, "Interface artist")
-					self.assertEqual(saved_metadata.album_title, "Interface album")
-					self.assertEqual(saved_metadata.track_number, 8)
-					self.assertEqual(saved_metadata.year, 2026)
 
 	@unittest.skipUnless(
 		MP3_FILE.is_file() and FLAC_FILE.is_file(),

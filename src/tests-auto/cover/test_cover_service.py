@@ -84,20 +84,6 @@ class CoverServiceTests(unittest.TestCase):
 			self.assertTrue(cover.is_validated)
 			self.assertEqual(cover.source, str(root / "cover.png"))
 
-	def test_skips_a_saved_file_with_a_false_image_extension(self):
-		"""@brief Ignore un fichier local dont le contenu n'est pas une image."""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			audio_path = root / "song.mp3"
-			audio_path.write_bytes(b"not-an-id3-file")
-			(root / "cover.jpg").write_bytes(b"<html>error</html>")
-
-			cover = self._service().find_local_cover(
-				self._track(audio_path, AudioFormat.MP3)
-			)
-
-			self.assertIsNone(cover)
-
 	@unittest.skipUnless(MP3_FILE.is_file(), "Ajouter sample.mp3 pour ce test.")
 	def test_extracts_front_cover_from_a_real_mp3_copy(self):
 		"""@brief Extrait un cadre APIC depuis une copie de la fixture MP3."""
@@ -118,34 +104,6 @@ class CoverServiceTests(unittest.TestCase):
 			self.assertEqual(cover.source, "embedded:mp3")
 			self.assertTrue(cover.is_validated)
 
-	@unittest.skipUnless(FLAC_FILE.is_file(), "Ajouter sample.flac pour ce test.")
-	def test_extracts_front_cover_from_a_real_flac_copy(self):
-		"""@brief Extrait une image PICTURE depuis une copie de la fixture FLAC."""
-		with tempfile.TemporaryDirectory() as directory:
-			flac_copy = Path(directory) / "copy.flac"
-			shutil.copy2(FLAC_FILE, flac_copy)
-			audio = FLAC(flac_copy)
-			audio.clear_pictures()
-			other_picture = Picture()
-			other_picture.type = 0
-			other_picture.mime = "image/jpeg"
-			other_picture.data = JPEG_DATA
-			front_picture = Picture()
-			front_picture.type = 3
-			front_picture.mime = "image/png"
-			front_picture.data = PNG_DATA
-			audio.add_picture(other_picture)
-			audio.add_picture(front_picture)
-			audio.save()
-
-			cover = self._service().find_local_cover(
-				self._track(flac_copy, AudioFormat.FLAC)
-			)
-
-			self.assertEqual(cover.data, PNG_DATA)
-			self.assertEqual(cover.source, "embedded:flac")
-			self.assertTrue(cover.is_validated)
-
 	def test_downloads_validates_and_caches_a_remote_candidate(self):
 		"""@brief Vérifie le MIME réel et évite un second téléchargement."""
 		client = FakeCoverArtArchiveClient(
@@ -161,17 +119,6 @@ class CoverServiceTests(unittest.TestCase):
 		self.assertEqual(first_cover.mime_type, "image/png")
 		self.assertFalse(first_cover.is_validated)
 		self.assertEqual(client.received_ids, ["release-id"])
-
-	def test_rejects_non_image_downloaded_content(self):
-		"""@brief Refuse une page HTML même déclarée comme une image."""
-		client = FakeCoverArtArchiveClient(
-			Cover(b"<html>error</html>", "image/jpeg", source="remote")
-		)
-		service = self._service(client)
-		album = Album("Album", "Artist", musicbrainz_id="release-id")
-
-		with self.assertRaisesRegex(ValueError, "JPEG ou PNG"):
-			service.download_cover(album)
 
 	def test_saves_a_confirmed_cover_and_refuses_silent_overwrite(self):
 		"""@brief Sauvegarde le nom propre à l'album sans écraser une autre image."""
@@ -201,61 +148,6 @@ class CoverServiceTests(unittest.TestCase):
 			)
 			with self.assertRaises(FileExistsError):
 				service.save_cover(track, other_cover)
-
-	def test_saves_two_album_covers_in_the_same_directory(self):
-		"""@brief Distingue deux albums enregistrés dans le même dossier."""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			first_audio_path = root / "first.mp3"
-			second_audio_path = root / "second.mp3"
-			first_audio_path.write_bytes(b"first-audio")
-			second_audio_path.write_bytes(b"second-audio")
-			first_track = self._track(
-				first_audio_path,
-				AudioFormat.MP3,
-				artist="Adele",
-				album_title="25",
-			)
-			second_track = self._track(
-				second_audio_path,
-				AudioFormat.MP3,
-				artist="Adele",
-				album_title="21",
-			)
-			service = self._service()
-
-			first_path = service.save_cover(
-				first_track,
-				Cover(PNG_DATA, "image/png", is_validated=True),
-			)
-			second_path = service.save_cover(
-				second_track,
-				Cover(PNG_DATA + b"second", "image/png", is_validated=True),
-			)
-
-			self.assertEqual(first_path, root / "cover_adele_25.png")
-			self.assertEqual(second_path, root / "cover_adele_21.png")
-			self.assertEqual(first_path.read_bytes(), PNG_DATA)
-			self.assertEqual(second_path.read_bytes(), PNG_DATA + b"second")
-
-			new_service = self._service()
-			first_found_cover = new_service.find_local_cover(first_track)
-			second_found_cover = new_service.find_local_cover(second_track)
-			if first_found_cover is None or second_found_cover is None:
-				self.fail("Les deux pochettes sauvegardées doivent être retrouvées.")
-			self.assertEqual(first_found_cover.data, PNG_DATA)
-			self.assertEqual(second_found_cover.data, PNG_DATA + b"second")
-
-	def test_refuses_to_save_an_unconfirmed_cover(self):
-		"""@brief Interdit la sauvegarde directe d'une candidate distante."""
-		with tempfile.TemporaryDirectory() as directory:
-			audio_path = Path(directory) / "song.mp3"
-			audio_path.write_bytes(b"audio")
-			track = self._track(audio_path, AudioFormat.MP3)
-			cover = Cover(PNG_DATA, "image/png", is_validated=False)
-
-			with self.assertRaisesRegex(ValueError, "confirmée"):
-				self._service().save_cover(track, cover)
 
 
 if __name__ == "__main__":

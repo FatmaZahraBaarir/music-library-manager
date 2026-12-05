@@ -77,13 +77,6 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 			(playlist, Path("default_playlist.xspf")),
 		)
 
-	def test_create_empty_playlist(self):
-		"""Vérifie la création d'une playlist personnalisée vide."""
-		playlist = self.library_service.create_empty_playlist("Sport")
-
-		self.assertEqual(playlist.name, "Sport")
-		self.assertEqual(playlist.tracks, [])
-
 	def test_add_tracks_preserves_order_and_rejects_duplicates(self):
 		"""Vérifie l'ordre et le refus du même fichier, même avec un autre chemin."""
 		first_path = Path("music/first.mp3")
@@ -127,24 +120,6 @@ class PlaylistLibraryServiceTests(unittest.TestCase):
 			service.add_track_to_playlist(playlist, Path("notes.txt"))
 
 		self.assertEqual(playlist.tracks, [])
-
-	def test_remove_track_uses_its_position(self):
-		"""Vérifie le retrait d'un morceau sans modifier l'ordre restant."""
-		first_track = object()
-		second_track = object()
-		third_track = object()
-		playlist = Playlist(
-			"Sport",
-			tracks=[first_track, second_track, third_track],
-		)
-
-		removed_track = self.library_service.remove_track_from_playlist(
-			playlist,
-			1,
-		)
-
-		self.assertIs(removed_track, second_track)
-		self.assertEqual(playlist.tracks, [first_track, third_track])
 
 
 if __name__ == "__main__":

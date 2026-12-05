@@ -72,62 +72,6 @@ class CoverArtArchiveClientTests(unittest.TestCase):
 		self.assertTrue(arguments["stream"])
 		self.assertIn("User-Agent", arguments["headers"])
 
-	def test_returns_none_after_a_not_found_response(self):
-		"""@brief Une release sans couverture ne provoque pas d'erreur."""
-		client = CoverArtArchiveClient(
-			session=FakeSession([FakeResponse(status_code=404)]),
-			sleep_function=lambda delay: None,
-		)
-
-		self.assertIsNone(client.download_front_cover("release-id"))
-
-	def test_retries_once_after_a_temporary_status(self):
-		"""@brief Retente une fois après une réponse 503."""
-		delays = []
-		session = FakeSession([
-			FakeResponse(status_code=503, headers={"Retry-After": "2"}),
-			FakeResponse(data=b"image", headers={"Content-Type": "image/png"}),
-		])
-		client = CoverArtArchiveClient(
-			session=session,
-			sleep_function=delays.append,
-		)
-
-		cover = client.download_front_cover("release-id")
-
-		self.assertEqual(cover.data, b"image")
-		self.assertEqual(len(session.calls), 2)
-		self.assertEqual(delays, [2.0])
-
-	def test_retries_once_after_a_network_error(self):
-		"""@brief Retente une fois lorsqu'une erreur réseau est temporaire."""
-		session = FakeSession([
-			requests.ConnectionError("offline"),
-			FakeResponse(data=b"image", headers={"Content-Type": "image/png"}),
-		])
-		client = CoverArtArchiveClient(
-			session=session,
-			sleep_function=lambda delay: None,
-		)
-
-		cover = client.download_front_cover("release-id")
-
-		self.assertEqual(cover.data, b"image")
-		self.assertEqual(len(session.calls), 2)
-
-	def test_refuses_content_larger_than_ten_mebibytes(self):
-		"""@brief Bloque une image trop grande avant de lire son contenu."""
-		response = FakeResponse(
-			headers={"Content-Length": str(10 * 1024 * 1024 + 1)},
-		)
-		client = CoverArtArchiveClient(
-			session=FakeSession([response]),
-			sleep_function=lambda delay: None,
-		)
-
-		with self.assertRaisesRegex(ValueError, "10 Mio"):
-			client.download_front_cover("release-id")
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

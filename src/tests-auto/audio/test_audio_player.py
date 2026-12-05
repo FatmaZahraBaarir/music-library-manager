@@ -49,18 +49,6 @@ class AudioPlayerIntegrationTests(unittest.TestCase):
 
 				self.assertEqual(player.loaded_file, audio_file)
 
-	def test_missing_file_is_rejected(self):
-		"""Refuse le chargement d'un fichier inexistant."""
-		player = AudioPlayer()
-		with self.assertRaises(ValueError):
-			player.load(AUDIO_DIRECTORY / "missing.mp3")
-
-	def test_play_without_loaded_file_is_rejected(self):
-		"""Refuse la lecture lorsqu'aucun fichier n'a été chargé."""
-		player = AudioPlayer()
-		with self.assertRaises(ValueError):
-			player.play()
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

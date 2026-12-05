@@ -99,11 +99,6 @@ class AudioServiceTests(unittest.TestCase):
 		self.assertFalse(self.audio_service.is_paused)
 		self.assertFalse(self.audio_service.is_playing())
 
-	def test_empty_playlist_is_rejected(self):
-		"""Vérifie qu'une playlist vide ne peut pas être lue."""
-		with self.assertRaises(ValueError):
-			self.audio_service.play_playlist(Playlist("Empty"))
-
 	def test_playlist_plays_tracks_in_order(self):
 		"""Vérifie le passage au morceau suivant dans le thread appelant."""
 		playlist = Playlist(

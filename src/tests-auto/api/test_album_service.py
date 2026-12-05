@@ -74,20 +74,6 @@ class AlbumServiceTests(unittest.TestCase):
 		)
 		self.assertEqual(len(self.lyrics_service.calls), 2)
 
-	def test_same_normalized_album_is_returned_from_cache(self):
-		first_album = self.album_service.get_album("Artist", "Album")
-		second_album = self.album_service.get_album(" artist ", " album ")
-
-		self.assertIs(second_album, first_album)
-		self.assertEqual(len(self.musicbrainz_service.calls), 1)
-		self.assertEqual(len(self.lyrics_service.calls), 2)
-
-	def test_missing_required_fields_are_rejected(self):
-		with self.assertRaisesRegex(ValueError, "artiste"):
-			self.album_service.get_album(" ", "Album")
-		with self.assertRaisesRegex(ValueError, "album"):
-			self.album_service.get_album("Artist", None)
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

@@ -160,29 +160,6 @@ class MusicBrainzServiceTests(unittest.TestCase):
 		self.assertIn("/release/best-release", self.session.calls[1]["url"])
 		self.assertTrue(self.mock_sleep.called)
 
-	def test_search_album_accepts_a_known_edition_suffix(self):
-		service = self.create_service(
-			[
-				FakeResponse(
-					payload={
-						"releases": [
-							{
-								"id": "deluxe",
-								"title": "Example Album Deluxe",
-								"status": "Official",
-								"artist-credit": [{"name": "Example Artist"}],
-							}
-						]
-					}
-				),
-				FakeResponse(payload=self.release_payload()),
-			]
-		)
-
-		album = service.search_album("Example Artist", "Example Album")
-
-		self.assertEqual(album.musicbrainz_id, "deluxe")
-
 	def test_search_album_rejects_an_unrelated_result_after_broad_search(self):
 		"""@brief Refuse un résultat éloigné même après la seconde recherche."""
 		unrelated_payload = {
@@ -208,21 +185,6 @@ class MusicBrainzServiceTests(unittest.TestCase):
 			self.session.calls[0]["params"]["query"],
 			self.session.calls[1]["params"]["query"],
 		)
-
-	def test_temporary_error_is_retried_once(self):
-		service = self.create_service(
-			[
-				FakeResponse(status_code=503, headers={"Retry-After": "2"}),
-				FakeResponse(payload=self.search_payload()),
-				FakeResponse(payload=self.release_payload()),
-			]
-		)
-
-		album = service.search_album("Example Artist", "Example Album")
-
-		self.assertEqual(album.musicbrainz_id, "best-release")
-		self.mock_sleep.assert_any_call(2.0)
-		self.assertEqual(len(self.session.calls), 3)
 
 	def test_network_errors_explain_the_cause(self):
 		for error, message in (

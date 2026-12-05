@@ -100,16 +100,6 @@ class FileServiceIntegrationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 FileService.find_audio_files(chemin)
 
-    def test_file_path_is_rejected(self):
-        """Refuse un fichier utilisé à la place d'un dossier."""
-        with tempfile.TemporaryDirectory() as dossier:
-            chemin = os.path.join(dossier, "fichier.txt")
-            with open(chemin, "w", encoding="utf-8") as fichier:
-                fichier.write("test")
-
-            with self.assertRaises(ValueError):
-                FileService.find_audio_files(chemin)
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

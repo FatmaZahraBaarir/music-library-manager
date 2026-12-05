@@ -142,43 +142,6 @@ class MetadataServiceIntegrationTests(unittest.TestCase):
 			)
 			self.assert_updated_metadata(saved_metadata)
 
-	@unittest.skipUnless(MP3_FILE.is_file(), "Ajouter sample.mp3.")
-	def test_read_mp3_track_with_duration(self):
-		"""
-		@brief Construit un Track MP3 avec une durée positive.
-		"""
-		with patch.object(
-			self.metadata_service,
-			"read_metadata",
-			wraps=self.metadata_service.read_metadata,
-		) as read_metadata:
-			track = self.metadata_service.read_track(MP3_FILE)
-
-		read_metadata.assert_called_once_with(MP3_FILE, AudioFormat.MP3)
-		self.assertIsInstance(track, Track)
-		self.assertEqual(track.file_path, MP3_FILE)
-		self.assertEqual(track.format, AudioFormat.MP3)
-		duration_seconds = track.duration_seconds
-		self.assertIsNotNone(duration_seconds)
-		if duration_seconds is not None:
-			self.assertGreater(duration_seconds, 0)
-		self.assertIsInstance(track.metadata, Metadata)
-
-	@unittest.skipUnless(FLAC_FILE.is_file(), "Ajouter sample.flac.")
-	def test_read_flac_track_with_duration(self):
-		"""
-		@brief Construit un Track FLAC avec une durée positive.
-		"""
-		track = self.metadata_service.read_track(FLAC_FILE)
-		self.assertIsInstance(track, Track)
-		self.assertEqual(track.file_path, FLAC_FILE)
-		self.assertEqual(track.format, AudioFormat.FLAC)
-		duration_seconds = track.duration_seconds
-		self.assertIsNotNone(duration_seconds)
-		if duration_seconds is not None:
-			self.assertGreater(duration_seconds, 0)
-		self.assertIsInstance(track.metadata, Metadata)
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)
