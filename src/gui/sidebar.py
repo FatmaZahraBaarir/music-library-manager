@@ -81,7 +81,7 @@ class Sidebar:
 		self.cadreAccueil.config(bg="#f1f5f9")
 		self.cadreCreation.config(bg="#f1f5f9")
 
-		for _, cadreBouton, _ in self.boutonsPlaylists:
+		for playlistAssociee, cadreBouton, bouton in self.boutonsPlaylists:
 			cadreBouton.config(bg="#f1f5f9")
 
 		# Met en évidence le cadre qui correspond à la vue affichée.
@@ -90,6 +90,6 @@ class Sidebar:
 		elif vue == "creation":
 			self.cadreCreation.config(bg="#94a3b8")
 		elif vue == "playlist":
-			for playlistAssociee, cadreBouton, _ in self.boutonsPlaylists:
+			for playlistAssociee, cadreBouton, bouton in self.boutonsPlaylists:
 				if playlistAssociee is playlist:
 					cadreBouton.config(bg="#94a3b8")

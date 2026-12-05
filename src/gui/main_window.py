@@ -443,7 +443,7 @@ class MainWindow:
 		"""
 		playlist.name = nouveauNom
 
-		for playlistAssociee, _, bouton in self.sidebar.boutonsPlaylists:
+		for playlistAssociee, cadreBouton, bouton in self.sidebar.boutonsPlaylists:
 			if playlistAssociee is playlist:
 				bouton.config(text=nouveauNom)
 

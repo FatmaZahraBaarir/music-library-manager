@@ -314,7 +314,7 @@ def read_command():
 		return None
 
 	# select() vérifie sans attendre (délai 0) si une saisie est disponible.
-	ready_streams, _, _ = select.select([sys.stdin], [], [], 0)
+	ready_streams, writable_streams, exceptional_streams = select.select([sys.stdin], [], [], 0)
 	if ready_streams:
 		command = sys.stdin.readline()	# Lit une ligne de l'entrée standard.
 		command = command.strip()		# Retire les espaces et le saut de ligne.
