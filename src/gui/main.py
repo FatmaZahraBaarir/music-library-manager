@@ -1,5 +1,5 @@
 """
-@brief Lance l'interface graphique du gestionnaire musical.
+@brief Lance l'interface graphique du gestionnaire musical
 """
 
 from tkinterdnd2 import TkinterDnD
@@ -12,7 +12,7 @@ from library.services.library_manager import LibraryManager
 
 def main():
 	"""
-	@brief Crée la fenêtre, le service et démarre l'application.
+	@brief Crée la fenêtre, le service et démarre l'application
 	"""
 	# Création de la fenêtre Tkinter.
 	fenetre = TkinterDnD.Tk()
@@ -23,7 +23,7 @@ def main():
 	# Construction de l'interface dans la fenêtre.
 	interface = MainWindow(fenetre, library_manager)
 
-	# Gestion des actions de l'utilisateur.
+	# Gestion des actions de l'utilisateur
 	fenetre.mainloop()
 
 if __name__ == "__main__":

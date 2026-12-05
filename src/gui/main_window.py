@@ -1,5 +1,5 @@
 """
-@brief Gère la fenêtre principale du gestionnaire musical.
+@brief Gère la fenêtre principale du gestionnaire musical
 """
 
 import tkinter as tk
@@ -16,14 +16,14 @@ from pathlib import Path
 
 class MainWindow:
 	"""
-	@brief Réunit les différentes parties de l'interface.
+	@brief Reunit les différentes parties de l'interface
 	"""
 
 	def __init__(self, fenetre, library_manager):
 		"""
-		@brief Construit la fenêtre et affiche la bibliothèque au démarrage.
+		@brief Construit la fenêtre et affiche la bibliothèque au démarrage
 
-		@param fenetre Fenêtre de l'application.
+		@param fenetre Fenêtre de l'application
 		@type fenetre tkinter.Tk
 		@param library_manager Service utilisé pour les fichiers, les métadonnées et la lecture.
 		@type library_manager LibraryManager
@@ -31,17 +31,18 @@ class MainWindow:
 		self.fenetre = fenetre
 		self.library_manager = library_manager
 
-		# La liste affichée change quand l'utilisateur ouvre une playlist.
+		# La liste affichée change quand l'utilisateur ouvre une playlist
 		self.audio_files = []
 		self.selected_track = None
 		self.cheminGlisse = None
 
-		# Ces valeurs permettent de retrouver la bibliothèque au retour à l'accueil.
+		#ses valeurs permettent de retrouver la bibliothèque au retour à l'accueil
 		self.fichiersBibliotheque = []
 		self.dossierBibliotheque = ""
 
-		# playlist désigne la playlist active. playlists contient celles du menu.
-		self.playlist = None
+		# playlist :la playlist affiche au centre
+		# playlists :toutes les playlists du menu de gauche
+		self.playlist =None
 		self.playlists = []
 
 		self.fenetre.title("Gestionnaire de bibliothèque musicale")
@@ -55,17 +56,17 @@ class MainWindow:
 
 		cadreEntete = tk.Frame(self.fenetre, bg="#f1f5f9")
 		cadreEntete.pack(side=tk.TOP, fill=tk.X)
-		self.home_view = HomeView(cadreEntete)
+		self.home_view= HomeView(cadreEntete)
 
 		cadreMenu = tk.Frame(self.fenetre, bg="#dbe5f2", width=200)
 		cadreMenu.pack(side=tk.LEFT, fill=tk.Y)
 		self.sidebar = Sidebar(cadreMenu, self.on_create_playlist, self.on_home, self.on_create_default_playlist)
 
-		# Le cadre principal accueille la vue centrale et le panneau de droite.
+		# Le cadre principal accueille la vue centrale et le panneau de droite
 		self.cadrePrincipal = tk.Frame(self.fenetre, bg="#ffffff")
 		self.cadrePrincipal.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-		# on_home() construit les vues lors du premier affichage.
+		# on_home() construit les vues lors du premier affichage
 		self.cadreBibliotheque = None
 		self.metadata_panel = None
 		self.metadata_form = None
@@ -76,20 +77,20 @@ class MainWindow:
 		self.on_home()
 
 	def create_metadata_panel(self):
-		"""@brief Installe le panneau de métadonnées dans la fenêtre."""
+		"""@brief Installe le panneau de métadonnées dans la fenêtre"""
 		self.metadata_panel = MetadataPanel(self.cadrePrincipal, self.metadata_message, self.on_save_metadata, self.on_search_lyrics, self.on_search_cover,self.on_show_album_info)
 
 		# La fenêtre utilise ce formulaire pour afficher et enregistrer les valeurs.
 		self.metadata_form = self.metadata_panel.metadata_form
 
 	def on_open_file(self):
-		"""@brief Ouvre les fichiers audio choisis et les affiche dans la bibliothèque."""
+		"""@brief Ouvre les fichiers audio choisis et les affiche dans la bibliothèque"""
 		cheminsFichiers = filedialog.askopenfilenames(parent=self.fenetre, title="Ouvrir des morceaux",filetypes=[("Fichiers audio", "*.mp3 *.flac")])
 
 		if not cheminsFichiers:
 			return
 
-		# La copie permet de retrouver ces fichiers au retour à la bibliothèque.
+		# La copie permet de retrouver ces fichiers au retour à la bibliothèque
 		self.audio_files = list(cheminsFichiers)
 		self.fichiersBibliotheque = self.audio_files.copy()
 		self.dossierBibliotheque = ""
@@ -106,10 +107,10 @@ class MainWindow:
 			self.library_view.directory_label.config(text=f"{nombreFichiers} morceaux sélectionnés")
 
 	def on_play_pause(self):
-		"""@brief Transmet la sélection et la vue active au lecteur."""
+		"""@brief Transmet la sélection et la vue active au lecteur"""
 		selection = ()
 
-		# La liste peut avoir été fermée pour afficher le formulaire de création.
+		# La liste peut avoir éte fermée pour afficher le formulaire de création
 		if hasattr(self, "library_view"):
 			listeMorceaux = self.library_view.files_list
 			if listeMorceaux.winfo_exists():
@@ -119,14 +120,14 @@ class MainWindow:
 		self.player_bar.on_play_pause(self.audio_files, selection, en_playlist)
 
 	def on_create_default_playlist(self):
-		"""@brief Génère et sauvegarde la playlist par défaut du dossier choisi."""
+		"""@brief Génère et sauvegarde la playlist par défaut du dossier choisi"""
 		cheminDossier = filedialog.askdirectory(parent=self.fenetre, title="Choisir le dossier de musique")
 		if not cheminDossier:
 			return
 
 		cheminPlaylist = Path(cheminDossier) / "default_playlist.xspf"
 
-		# Demande une confirmation avant d'écraser une playlist existante.
+		# Demande une confirmation avant d'écraser une playlist existante
 		if cheminPlaylist.exists():
 			confirmation = messagebox.askyesno("Remplacer la playlist","Le fichier default_playlist.xspf existe déjà. Le remplacer ?",parent=self.fenetre)
 			if not confirmation:
@@ -141,8 +142,8 @@ class MainWindow:
 		self.on_playlist_created(playlist)
 
 	def on_open_folder(self):
-		"""@brief Affiche les morceaux trouvés dans le dossier et ses sous-dossiers."""
-		cheminDossier = filedialog.askdirectory(parent=self.fenetre, title="Choisir un dossier de musique")
+		"""@brief Affiche les morceaux trouvés dans le dossier et ses sous-dossiers """
+		cheminDossier= filedialog.askdirectory(parent=self.fenetre, title="Choisir un dossier de musique")
 		if not cheminDossier:
 			return
 
@@ -152,7 +153,7 @@ class MainWindow:
 			messagebox.showwarning("Dossier inaccessible", str(erreur), parent=self.fenetre)
 			return
 
-		# La copie permet de retrouver ce dossier après avoir consulté une playlist.
+		# La copie permet de retrouver ce dossier après avoir consulté une playlist
 		self.audio_files = fichiersAudio
 		self.fichiersBibliotheque = self.audio_files.copy()
 		self.dossierBibliotheque = cheminDossier
@@ -164,12 +165,12 @@ class MainWindow:
 			messagebox.showinfo("Aucun morceau", "Aucun fichier MP3 ou FLAC reconnu dans ce dossier.",parent=self.fenetre)
 
 	def on_file_selected(self):
-		"""@brief Affiche le chemin et les métadonnées du morceau choisi."""
+		"""@brief Affiche le chemin et les métadonnées du morceau choisi"""
 		selection = self.library_view.files_list.curselection()
 		if not selection:
 			return
 
-		# Le chemin reste visible même si le service ne peut pas lire les métadonnées.
+		#le chemin reste visible même si le service ne peut pas lire les métadonnées
 		cheminFichier = self.audio_files[selection[0]]
 		self.library_view.file_path_var.set(f"Fichier : {Path(cheminFichier).absolute()}")
 		self.library_view.file_path_label.pack(fill=tk.X, padx=15, pady=5)
@@ -193,7 +194,7 @@ class MainWindow:
 		self.metadata_form.display_metadata(self.selected_track.metadata)
 		self.metadata_message.set("")
 
-		# Cherche la pochette du morceau avec le service.
+		#cherche la pochette du morceau avec le service
 		try:
 			pochette = self.library_manager.cover_service.find_local_cover(self.selected_track)
 		except ValueError:
@@ -208,7 +209,7 @@ class MainWindow:
 
 		cheminImage = pochette.source
 
-		# Enregistre les images intégrées aux tags à côté du morceau.
+		#enregistre les images intégrées aux tags à côté du morceau
 		if pochette.source in ("embedded:mp3", "embedded:flac"):
 			try:
 				cheminImage = self.library_manager.save_cover_for_track(self.selected_track, pochette)
@@ -220,7 +221,7 @@ class MainWindow:
 			self.metadata_panel.afficher_pochette_jpeg(cheminImage)
 
 	def on_search_cover(self):
-		"""@brief Cherche une pochette sur Internet et demande sa validation."""
+		"""@brief Cherche une pochette sur Internet et demande sa validation"""
 		morceau = self.selected_track
 		if morceau is None:
 			return
@@ -251,7 +252,7 @@ class MainWindow:
 			messagebox.showwarning("Pochette illisible", "Impossible d’afficher l’aperçu.", parent=self.fenetre)
 			return
 
-		# Affiche l'aperçu avant de demander la confirmation.
+		# Affiche l'aperçu avant de demander la confirmation
 		self.fenetre.update_idletasks()
 		confirmation = messagebox.askyesno("Valider la pochette", "Enregistrer cette pochette ?", parent=self.fenetre)
 		if not confirmation:
@@ -267,7 +268,7 @@ class MainWindow:
 		self.metadata_panel.afficher_bouton_pochette(False)
 
 	def on_search_lyrics(self):
-		"""@brief Recherche directement les paroles du morceau sélectionné ou lu."""
+		"""@brief Recherche directement les paroles du morceau sélectionne ou lu"""
 		if self.metadata_panel is None:
 			self.create_metadata_panel()
 		morceau = self.selected_track
@@ -296,7 +297,7 @@ class MainWindow:
 
 
 	def on_show_album_info(self):
-		"""@brief Recherche l'album du morceau sélectionné et affiche sa fiche."""
+		"""@brief Recherche l'album du morceau sélectionné et affiche sa fiche"""
 		morceau = self.selected_track
 		if morceau is None:
 			messagebox.showinfo("Informations de l’album", "Sélectionne d’abord un morceau.", parent=self.fenetre)
@@ -316,7 +317,7 @@ class MainWindow:
 			self.metadata_panel.afficher_infos_album(self.fenetre, album)
 
 	def on_save_metadata(self):
-		"""@brief Enregistre les modifications après confirmation."""
+		"""@brief Enregistre les modifications après confirmation"""
 		if self.selected_track is None:
 			self.metadata_message.set("Sélectionnez un morceau avant d'enregistrer.")
 			return
@@ -339,7 +340,7 @@ class MainWindow:
 			self.metadata_message.set(str(erreur))
 			return
 
-		# La liste doit aussi être actualisée pour afficher le nouveau titre.
+		# La liste doit aussi être actualisée pour afficher le nouveau titre
 		morceau.metadata = metadata
 		formulaire.display_metadata(metadata)
 		self.metadata_message.set("Métadonnées enregistrées.")
@@ -348,7 +349,7 @@ class MainWindow:
 		self.library_view.refresh_tracks(self.audio_files, self.library_manager.read_track, dossier)
 
 	def on_create_playlist(self):
-		"""@brief Affiche le formulaire de création au centre."""
+		"""@brief Affiche le formulaire de création au centre"""
 		# Le formulaire prend la place de la liste des morceaux.
 		self.cadreBibliotheque.destroy()
 		if self.metadata_panel is None:
@@ -362,14 +363,13 @@ class MainWindow:
 
 	def show_library(self, accueil=True):
 		"""
-		@brief Affiche les morceaux de la bibliothèque ou d'une playlist.
-
-		@param accueil True pour afficher la bibliothèque, False pour une playlist.
+		@brief Affiche les morceaux de la bibliothèque ou d'une playlist
+		@param accueil True pour afficher la bibliothèque, False pour une playlist
 		"""
 		if not accueil and self.metadata_panel is None:
 			self.create_metadata_panel()
 
-		# Le cadre central peut contenir une ancienne liste ou le formulaire de création.
+		#le cadre central peut contenir une ancienne liste ou le formulaire de création
 		if self.cadreBibliotheque is not None:
 			self.cadreBibliotheque.destroy()
 		self.cadreBibliotheque = tk.Frame(self.cadrePrincipal, bg="#ffffff")
@@ -399,9 +399,9 @@ class MainWindow:
 
 	def on_playlist_created(self, playlist):
 		"""
-		@brief Ajoute une playlist au menu et l'affiche.
+		@brief Ajoute une playlist au menu et l'affiche
 
-		@param playlist Playlist créée ou chargée.
+		@param playlist Playlist créée ou chargée
 		@type playlist Playlist
 		"""
 		self.playlists.append(playlist)
@@ -410,9 +410,9 @@ class MainWindow:
 
 	def on_open_playlist(self, playlist):
 		"""
-		@brief Affiche les morceaux et les commandes de la playlist.
+		@brief Affiche les morceaux et les commandes de la playlist
 
-		@param playlist Playlist à afficher.
+		@param playlist Playlist à afficher
 		@type playlist Playlist
 		"""
 		self.playlist = playlist
@@ -428,7 +428,7 @@ class MainWindow:
 		self.sidebar.update_navigation("playlist", playlist)
 
 	def on_rename_playlist(self):
-		"""@brief Ouvre la fenêtre de renommage de la playlist active."""
+		"""@brief Ouvre la fenêtre de renommage de la playlist active"""
 		if self.playlist is None:
 			return
 
@@ -436,10 +436,10 @@ class MainWindow:
 
 	def appliquer_nom(self, playlist, nouveauNom):
 		"""
-		@brief Actualise le nom de la playlist dans le menu et au-dessus de la liste.
+		@brief Actualise le nom de la playlist dans le menu et au-dessus de la liste
 
-		@param playlist Playlist à renommer.
-		@param nouveauNom Nom validé dans la fenêtre de renommage.
+		@param playlist Playlist à renommer
+		@param nouveauNom Nom validé dans la fenêtre de renommage
 		"""
 		playlist.name = nouveauNom
 
@@ -450,13 +450,13 @@ class MainWindow:
 		self.library_view.files_label.config(text=nouveauNom)
 
 	def on_save_playlist(self):
-		"""@brief Enregistre la playlist active dans un fichier XSPF."""
+		"""@brief Enregistre la playlist active dans un fichier XSPF"""
 		if self.playlist is None:
 			messagebox.showwarning("Aucune playlist", "Créez ou ouvrez une playlist avant d'enregistrer.",parent=self.fenetre)
 			return
 
 		# Propose un nom de fichier à partir du nom de la playlist.
-		nomFichier = self.playlist.name
+		nomFichier= self.playlist.name
 		if not nomFichier.lower().endswith(".xspf"):
 			nomFichier += ".xspf"
 
@@ -473,12 +473,12 @@ class MainWindow:
 		messagebox.showinfo("Playlist enregistrée", "La playlist a été enregistrée.", parent=self.fenetre)
 
 	def on_load_playlist(self):
-		"""@brief Ouvre une playlist enregistrée dans un fichier XSPF."""
+		"""@brief Ouvre une playlist enregistrée dans un fichier XSPF"""
 		cheminPlaylist = filedialog.askopenfilename(parent=self.fenetre, title="Ouvrir une playlist",filetypes=[("Playlist XSPF", "*.xspf")])
 		if not cheminPlaylist:
 			return
 
-		# Si le fichier est déjà ouvert, on évite d'ajouter un deuxième bouton.
+		# Si le fichier est déjà ouvert, on évite d'ajouter un deuxième bouton
 		for playlistOuverte in self.playlists:
 			if str(playlistOuverte.file_path) == cheminPlaylist:
 				self.on_open_playlist(playlistOuverte)
@@ -493,10 +493,10 @@ class MainWindow:
 		self.on_playlist_created(playlist)
 
 	def reset_metadata(self):
-		"""@brief Efface le morceau sélectionné et vide le formulaire."""
+		"""@brief Réinitialise la sélection et remet à zéro le panneau de droite"""
 		self.selected_track = None
 
-		# Au démarrage, le formulaire peut ne pas encore exister.
+		# Au démarrage,le formulaire peut ne pas encore exister
 		if self.metadata_form is not None:
 			self.metadata_form.clear_fields()
 
@@ -508,7 +508,7 @@ class MainWindow:
 			self.metadata_panel.afficher_paroles("Sélectionnez un morceau pour rechercher ses paroles.")
 
 	def on_home(self):
-		"""@brief Réaffiche la bibliothèque avec les fichiers déjà ouverts."""
+		"""@brief Réaffiche la bibliothèque avec les fichiers déjà ouvert"""
 		self.playlist = None
 		self.audio_files = self.fichiersBibliotheque.copy()
 		self.reset_metadata()
@@ -519,15 +519,17 @@ class MainWindow:
 		self.show_library()
 
 	def on_add_track(self):
-		"""@brief Ajoute les fichiers audio choisis à la playlist active."""
+		"""@brief Ajoute les fichiers audio choisis à la playlist active"""
 		if self.playlist is None:
 			return
 
-		cheminsFichiers = filedialog.askopenfilenames(parent=self.fenetre, title="Ajouter des morceaux",filetypes=[("Fichiers audio", "*.mp3 *.flac")])
+		cheminsFichiers= filedialog.askopenfilenames(parent=self.fenetre, title="Ajouter des morceaux",filetypes=[("Fichiers audio", "*.mp3 *.flac")])
 		if not cheminsFichiers:
 			return
 
-		morceauxAjoutes, nombreErreurs = PlaylistDialog.add_tracks(self.library_manager, self.playlist, cheminsFichiers)
+		resultat = PlaylistDialog.add_tracks(self.library_manager, self.playlist, cheminsFichiers)
+		morceauxAjoutes = resultat[0]
+		nombreErreurs = resultat[1]
 		self.on_open_playlist(self.playlist)
 
 		nombreAjoutes = len(morceauxAjoutes)
@@ -538,7 +540,7 @@ class MainWindow:
 		messagebox.showinfo("Ajout des morceaux", message, parent=self.fenetre)
 
 	def on_drag_track(self, event):
-		"""@brief Transmet le chemin du morceau sélectionné dans la bibliothèque."""
+		"""@brief Transmet le chemin du morceau sélectionné dans la bibliothèque"""
 		self.cheminGlisse = None
 		selection = self.library_view.files_list.curselection()
 		if not selection:
@@ -548,11 +550,11 @@ class MainWindow:
 		return COPY, DND_FILES, (self.cheminGlisse,)
 
 	def on_drag_end(self, event):
-		"""@brief Efface le morceau glissé à la fin ou à l'annulation du geste."""
+		"""@brief Efface le morceau glissé à la fin ou à l'annulation du geste"""
 		self.cheminGlisse = None
 
 	def on_drop_files(self, event, playlist):
-		"""@brief Ajoute seulement un morceau glissé depuis la bibliothèque."""
+		"""@brief Ajoute seulement un morceau glissé depuis la bibliothèque"""
 		if self.cheminGlisse is None:
 			return REFUSE_DROP
 
@@ -569,7 +571,7 @@ class MainWindow:
 		return COPY
 
 	def on_remove_track(self):
-		"""@brief Retire le morceau sélectionné de la playlist active."""
+		"""@brief Retire le morceau sélectionne de la playlist active"""
 		if self.playlist is None:
 			return
 
@@ -578,7 +580,7 @@ class MainWindow:
 			messagebox.showwarning("Aucun morceau sélectionné", "Sélectionnez un morceau à retirer.",parent=self.fenetre)
 			return
 
-		# Le retrait modifie seulement la playlist. Le fichier audio reste sur le disque.
+		# Le retrait modifie seulement la playlist. Le fichier audio reste sur le disque
 		try:
 			self.library_manager.remove_track_from_playlist(self.playlist, selection[0])
 		except IndexError:
