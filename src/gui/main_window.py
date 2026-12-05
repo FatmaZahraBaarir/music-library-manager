@@ -19,17 +19,17 @@ class MainWindow:
 	@brief Réunit les différentes parties de l'interface.
 	"""
 
-	def __init__(self, fenetre, library_service):
+	def __init__(self, fenetre, library_manager):
 		"""
 		@brief Construit la fenêtre et affiche la bibliothèque au démarrage.
 
 		@param fenetre Fenêtre de l'application.
 		@type fenetre tkinter.Tk
-		@param library_service Service utilisé pour les fichiers, les métadonnées et la lecture.
-		@type library_service LibraryService
+		@param library_manager Service utilisé pour les fichiers, les métadonnées et la lecture.
+		@type library_manager LibraryManager
 		"""
 		self.fenetre = fenetre
-		self.library_service = library_service
+		self.library_manager = library_manager
 
 		# La liste affichée change quand l'utilisateur ouvre une playlist.
 		self.audio_files = []
@@ -50,7 +50,7 @@ class MainWindow:
 
 		cadreLecteur = tk.Frame(self.fenetre, bg="#f1f5f9", height=90)
 		cadreLecteur.pack(side=tk.BOTTOM, fill=tk.X)
-		self.player_bar = PlayerBar(cadreLecteur, self.library_service, self.fenetre)
+		self.player_bar = PlayerBar(cadreLecteur, self.library_manager, self.fenetre)
 		self.player_bar.play_button.config(command=self.on_play_pause)
 
 		cadreEntete = tk.Frame(self.fenetre, bg="#f1f5f9")
@@ -133,7 +133,7 @@ class MainWindow:
 				return
 
 		try:
-			playlist = self.library_service.create_playlist_from_directory(cheminDossier, cheminPlaylist)
+			playlist = self.library_manager.create_playlist_from_directory(cheminDossier, cheminPlaylist)
 		except (OSError, ValueError) as erreur:
 			messagebox.showwarning("Création impossible", str(erreur), parent=self.fenetre)
 			return
@@ -147,7 +147,7 @@ class MainWindow:
 			return
 
 		try:
-			fichiersAudio = self.library_service.find_audio_files(cheminDossier)
+			fichiersAudio = self.library_manager.find_audio_files(cheminDossier)
 		except ValueError as erreur:
 			messagebox.showwarning("Dossier inaccessible", str(erreur), parent=self.fenetre)
 			return
@@ -183,7 +183,7 @@ class MainWindow:
 
 		self.metadata_panel.afficher_paroles("Cliquez sur « Paroles » pour lancer la recherche.")
 		try:
-			self.selected_track = self.library_service.read_track(cheminFichier)
+			self.selected_track = self.library_manager.read_track(cheminFichier)
 		except ValueError as erreur:
 			self.selected_track = None
 			self.metadata_form.clear_fields()
@@ -195,7 +195,7 @@ class MainWindow:
 
 		# Cherche la pochette du morceau avec le service.
 		try:
-			pochette = self.library_service.cover_service.find_local_cover(self.selected_track)
+			pochette = self.library_manager.cover_service.find_local_cover(self.selected_track)
 		except ValueError:
 			return
 
@@ -211,7 +211,7 @@ class MainWindow:
 		# Enregistre les images intégrées aux tags à côté du morceau.
 		if pochette.source in ("embedded:mp3", "embedded:flac"):
 			try:
-				cheminImage = self.library_service.save_cover_for_track(self.selected_track, pochette)
+				cheminImage = self.library_manager.save_cover_for_track(self.selected_track, pochette)
 			except (OSError, ValueError) as erreur:
 				messagebox.showwarning("Pochette non enregistrée", str(erreur), parent=self.fenetre)
 				return
@@ -229,7 +229,7 @@ class MainWindow:
 		self.fenetre.update_idletasks()
 
 		try:
-			pochette = self.library_service.find_cover_for_track(morceau)
+			pochette = self.library_manager.find_cover_for_track(morceau)
 		except (OSError, ValueError) as erreur:
 			messagebox.showwarning("Recherche de pochette", str(erreur), parent=self.fenetre)
 			return
@@ -259,7 +259,7 @@ class MainWindow:
 			return
 
 		try:
-			self.library_service.save_cover_for_track(morceau, pochette)
+			self.library_manager.save_cover_for_track(morceau, pochette)
 		except (OSError, ValueError) as erreur:
 			messagebox.showwarning("Pochette non enregistrée", str(erreur), parent=self.fenetre)
 			return
@@ -273,8 +273,8 @@ class MainWindow:
 		morceau = self.selected_track
 
 		# Donne la priorité au morceau chargé dans le lecteur.
-		if self.library_service.is_playing() or self.player_bar.lecture_en_pause:
-			morceau = self.library_service.audio_service.current_track
+		if self.library_manager.is_playing() or self.player_bar.lecture_en_pause:
+			morceau = self.library_manager.audio_service.current_track
 
 		if morceau is None:
 			self.metadata_panel.afficher_paroles("Sélectionnez un morceau pour rechercher ses paroles.")
@@ -284,7 +284,7 @@ class MainWindow:
 		self.fenetre.update_idletasks()
 
 		try:
-			paroles = self.library_service.fetch_lyrics_for_track(morceau)
+			paroles = self.library_manager.fetch_lyrics_for_track(morceau)
 		except ValueError as erreur:
 			self.metadata_panel.afficher_paroles(str(erreur))
 			return
@@ -306,7 +306,7 @@ class MainWindow:
 		self.fenetre.update_idletasks()
 
 		try:
-			album = self.library_service.fetch_album_for_track(morceau)
+			album = self.library_manager.fetch_album_for_track(morceau)
 		except ValueError as erreur:
 			messagebox.showwarning("Informations de l’album", str(erreur), parent=self.fenetre)
 			return
@@ -334,7 +334,7 @@ class MainWindow:
 		annee = formulaire.year_var.get()
 
 		try:
-			metadata = self.library_service.update_metadata_from_text(morceau.file_path, titre, artiste, album,numeroPiste, annee)
+			metadata = self.library_manager.update_metadata_from_text(morceau.file_path, titre, artiste, album,numeroPiste, annee)
 		except ValueError as erreur:
 			self.metadata_message.set(str(erreur))
 			return
@@ -345,7 +345,7 @@ class MainWindow:
 		self.metadata_message.set("Métadonnées enregistrées.")
 
 		dossier = self.dossierBibliotheque if self.playlist is None else ""
-		self.library_view.refresh_tracks(self.audio_files, self.library_service.read_track, dossier)
+		self.library_view.refresh_tracks(self.audio_files, self.library_manager.read_track, dossier)
 
 	def on_create_playlist(self):
 		"""@brief Affiche le formulaire de création au centre."""
@@ -357,7 +357,7 @@ class MainWindow:
 		self.cadreBibliotheque = tk.Frame(self.cadrePrincipal, bg="#ffffff")
 		self.cadreBibliotheque.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=15, pady=10)
 
-		self.playlist_form = PlaylistDialog(self.cadreBibliotheque, self.library_service, self.on_playlist_created,self.on_home)
+		self.playlist_form = PlaylistDialog(self.cadreBibliotheque, self.library_manager, self.on_playlist_created,self.on_home)
 		self.sidebar.update_navigation("creation")
 
 	def show_library(self, accueil=True):
@@ -390,7 +390,7 @@ class MainWindow:
 			message = "Cette playlist est vide.\nGlissez un morceau de la bibliothèque sur son nom à gauche,\nou utilisez « Gérer les morceaux »."
 			dossier = ""
 
-		self.library_view.display_tracks(self.audio_files, self.library_service.read_track, dossier, message)
+		self.library_view.display_tracks(self.audio_files, self.library_manager.read_track, dossier, message)
 
 		if accueil:
 			if dossier:
@@ -465,7 +465,7 @@ class MainWindow:
 			return
 
 		try:
-			self.library_service.save_playlist(self.playlist, cheminPlaylist)
+			self.library_manager.save_playlist(self.playlist, cheminPlaylist)
 		except (ValueError, OSError) as erreur:
 			messagebox.showwarning("Enregistrement impossible", str(erreur), parent=self.fenetre)
 			return
@@ -485,7 +485,7 @@ class MainWindow:
 				return
 
 		try:
-			playlist = self.library_service.load_playlist(cheminPlaylist)
+			playlist = self.library_manager.load_playlist(cheminPlaylist)
 		except (ValueError, OSError) as erreur:
 			messagebox.showwarning("Ouverture impossible", str(erreur), parent=self.fenetre)
 			return
@@ -527,7 +527,7 @@ class MainWindow:
 		if not cheminsFichiers:
 			return
 
-		morceauxAjoutes, nombreErreurs = PlaylistDialog.add_tracks(self.library_service, self.playlist, cheminsFichiers)
+		morceauxAjoutes, nombreErreurs = PlaylistDialog.add_tracks(self.library_manager, self.playlist, cheminsFichiers)
 		self.on_open_playlist(self.playlist)
 
 		nombreAjoutes = len(morceauxAjoutes)
@@ -560,7 +560,7 @@ class MainWindow:
 		self.cheminGlisse = None
 
 		try:
-			self.library_service.add_track_to_playlist(playlist, chemin)
+			self.library_manager.add_track_to_playlist(playlist, chemin)
 		except ValueError as erreur:
 			messagebox.showwarning("Ajout des morceaux", str(erreur), parent=self.fenetre)
 		else:
@@ -580,7 +580,7 @@ class MainWindow:
 
 		# Le retrait modifie seulement la playlist. Le fichier audio reste sur le disque.
 		try:
-			self.library_service.remove_track_from_playlist(self.playlist, selection[0])
+			self.library_manager.remove_track_from_playlist(self.playlist, selection[0])
 		except IndexError:
 			messagebox.showwarning("Retrait impossible", "Le morceau sélectionné n'existe plus dans la playlist.",parent=self.fenetre)
 			return

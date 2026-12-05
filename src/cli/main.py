@@ -116,7 +116,7 @@ def parse_arguments(arguments=None):
 	return args
 
 
-def process_directory(args, library_service):
+def process_directory(args, library_manager):
 	"""
 	@brief Explore un dossier et sauvegarde la playlist XSPF obtenue.
 
@@ -125,8 +125,8 @@ def process_directory(args, library_service):
 
 	@param args Arguments contenant le dossier et le chemin de sortie éventuel.
 	@type args argparse.Namespace
-	@param library_service Service principal de la bibliothèque musicale.
-	@type library_service LibraryInterface
+	@param library_manager Service principal de la bibliothèque musicale.
+	@type library_manager LibraryInterface
 	@return Code de succès du traitement.
 	@rtype int
 	"""
@@ -135,7 +135,7 @@ def process_directory(args, library_service):
 	else:
 		output_path = Path("default_playlist.xspf")
 
-	playlist = library_service.create_playlist_from_directory(
+	playlist = library_manager.create_playlist_from_directory(
 		args.directory,
 		output_path,
 	)
@@ -248,7 +248,7 @@ def confirm_metadata_update():
 	return answer.strip().lower() in ("o", "oui")
 
 
-def process_file(args, library_service):
+def process_file(args, library_manager):
 	"""
 	@brief Affiche les tags, propose leur modification et lance les recherches demandées.
 
@@ -257,12 +257,12 @@ def process_file(args, library_service):
 
 	@param args Chemin du fichier et options de modification ou de recherche.
 	@type args argparse.Namespace
-	@param library_service Service principal de la bibliothèque musicale.
-	@type library_service LibraryInterface
+	@param library_manager Service principal de la bibliothèque musicale.
+	@type library_manager LibraryInterface
 	@return Code de succès du traitement.
 	@rtype int
 	"""
-	track = library_service.read_track(args.file)
+	track = library_manager.read_track(args.file)
 	print(f"Fichier : {args.file}")
 
 	if has_metadata_update(args):
@@ -289,7 +289,7 @@ def process_file(args, library_service):
 		if not confirm_metadata_update():
 			print("Modification annulée. Aucun changement effectué.")
 		else:
-			track.metadata = library_service.update_metadata_from_text(
+			track.metadata = library_manager.update_metadata_from_text(
 				file_path=args.file,
 				title_text=args.title,
 				artist_text=args.artist,
@@ -303,13 +303,13 @@ def process_file(args, library_service):
 
 	if args.album_info:
 		print("\nRecherche des informations de l'album et des paroles...")
-		album = library_service.fetch_album_for_track(track)
+		album = library_manager.fetch_album_for_track(track)
 		display_album(album)
 		if args.lyrics:
 			choose_album_lyrics(album)
 	elif args.lyrics:
 		print("\nRecherche des paroles du morceau...")
-		lyrics = library_service.fetch_lyrics_for_track(track)
+		lyrics = library_manager.fetch_lyrics_for_track(track)
 		display_lyrics(track.metadata.title, lyrics)
 
 	return 0
@@ -328,7 +328,7 @@ def read_command():
 	return sys.stdin.readline().strip().lower()
 
 
-def process_play(args, library_service):
+def process_play(args, library_manager):
 	"""
 	@brief Lit un morceau ou une playlist et traite les commandes du terminal.
 
@@ -336,7 +336,7 @@ def process_play(args, library_service):
 	La touche q suivie d'Entrée ou Ctrl+C arrête la lecture.
 
 	@param args Arguments contenant le chemin à lire.
-	@param library_service Service qui contrôle le lecteur.
+	@param library_manager Service qui contrôle le lecteur.
 	@return 0 à la fin de la lecture ou après un arrêt demandé.
 	"""
 	file_path = args.play
@@ -345,38 +345,38 @@ def process_play(args, library_service):
 
 	try:
 		if is_playlist:
-			playlist = library_service.load_playlist(file_path)
-			library_service.play_playlist(playlist)
+			playlist = library_manager.load_playlist(file_path)
+			library_manager.play_playlist(playlist)
 			print(f"Lecture de la playlist : {file_path}")
 		else:
-			library_service.play_track(file_path)
+			library_manager.play_track(file_path)
 			print(f"Lecture en cours : {file_path}")
 		print("Tapez q puis Entrée pour arrêter, k puis Entrée pour pause/reprise.")
 
 		# La boucle reste active en pause et entre deux pistes de la playlist
-		while is_paused or is_playlist or library_service.is_playing():
+		while is_paused or is_playlist or library_manager.is_playing():
 			command = read_command()
 			if command == "q":
-				library_service.stop_playback()
+				library_manager.stop_playback()
 				print("Lecture arrêtée.")
 				return 0
 			if command == "k":
 				if is_paused:
-					library_service.resume_playback()
+					library_manager.resume_playback()
 					is_paused = False
 					print("Lecture reprise.")
 				else:
-					library_service.pause_playback()
+					library_manager.pause_playback()
 					is_paused = True
 					print("Lecture en pause.")
 			if is_playlist and not is_paused:
-				current_track = library_service.update_playlist_playback()
+				current_track = library_manager.update_playlist_playback()
 				if current_track is None:
 					break
 			time.sleep(0.1)
 
 	except KeyboardInterrupt:
-		library_service.stop_playback()
+		library_manager.stop_playback()
 		print("Lecture arrêtée.")
 		return 0
 
@@ -387,14 +387,14 @@ def process_play(args, library_service):
 	return 0
 
 
-def main(arguments=None, library_service=None):
+def main(arguments=None, library_manager=None):
 	"""
 	@brief Lance le programme en ligne de commande.
 
 	@param arguments Arguments à analyser, ou None pour utiliser ceux du terminal.
 	@type arguments list de str ou None
-	@param library_service Service fourni, ou None pour utiliser le service réel.
-	@type library_service LibraryInterface ou None
+	@param library_manager Service fourni, ou None pour utiliser le service réel.
+	@type library_manager LibraryInterface ou None
 	@return 0 si l'action se termine normalement, 1 si elle échoue.
 	@rtype int
 	@raise SystemExit Code 0 pour l'aide ou 2 si les arguements sont invalides.
@@ -402,17 +402,17 @@ def main(arguments=None, library_service=None):
 	args = parse_arguments(arguments)
 
 	try:
-		if library_service is None:
-			from library.services.library_service import LibraryService
-			library_service = LibraryService()
+		if library_manager is None:
+			from library.services.library_manager import LibraryManager
+			library_manager = LibraryManager()
 		if args.directory:
-			return process_directory(args, library_service)
+			return process_directory(args, library_manager)
 
 		if args.file:
-			return process_file(args, library_service)
+			return process_file(args, library_manager)
 
 		if args.play:
-			return process_play(args, library_service)
+			return process_play(args, library_manager)
 	except ImportError as error:
 		print(f"Erreur : dépendance Python absente ({error}).", file=sys.stderr)
 		return 1

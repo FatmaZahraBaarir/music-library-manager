@@ -10,7 +10,7 @@ from library.models.album import Album
 from library.models.cover import Cover
 from library.models.metadata import Metadata
 from library.models.track import AudioFormat, Track
-from library.services.library_service import LibraryService
+from library.services.library_manager import LibraryManager
 
 
 class FakeAlbumService:
@@ -55,11 +55,11 @@ class FakeCoverService:
 		return Path("cover.png")
 
 
-class CoverLibraryServiceTests(unittest.TestCase):
+class CoverLibraryManagerTests(unittest.TestCase):
 	"""@brief Vérifie l'accès aux pochettes par la façade commune."""
 
-	def _library_service(self, cover_service, album_service=None):
-		return LibraryService(
+	def _library_manager(self, cover_service, album_service=None):
+		return LibraryManager(
 			file_service=object(),
 			metadata_service=object(),
 			metadata_input_service=object(),
@@ -87,10 +87,10 @@ class CoverLibraryServiceTests(unittest.TestCase):
 		candidate = Cover(b"image", "image/png", is_validated=False)
 		cover_service = FakeCoverService(remote_cover=candidate)
 		album_service = FakeAlbumService()
-		library_service = self._library_service(cover_service, album_service)
+		library_manager = self._library_manager(cover_service, album_service)
 		track = self._track()
 
-		result = library_service.find_cover_for_track(track)
+		result = library_manager.find_cover_for_track(track)
 
 		self.assertIs(result, candidate)
 		self.assertEqual(album_service.calls, [("Artist", "Album")])

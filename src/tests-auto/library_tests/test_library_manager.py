@@ -14,7 +14,7 @@ from library.interfaces.library_interface import LibraryInterface
 from library.models.album import Album
 from library.models.metadata import Metadata
 from library.models.track import AudioFormat, Track
-from library.services.library_service import LibraryService
+from library.services.library_manager import LibraryManager
 
 
 AUDIO_DIRECTORY = Path(__file__).resolve().parents[1] / "fixtures" / "audio"
@@ -73,7 +73,7 @@ class FakeAlbumService:
 		return self.album
 
 
-class LibraryServiceTests(unittest.TestCase):
+class LibraryManagerTests(unittest.TestCase):
 	"""
 	@brief Vérifie le point d'entrée commun destiné au CLI et à la GUI.
 	"""
@@ -86,7 +86,7 @@ class LibraryServiceTests(unittest.TestCase):
 		self.file_service = FakeFileService(self.audio_files)
 		self.metadata_service = FakeMetadataService()
 		self.album_service = FakeAlbumService()
-		self.library_service = LibraryService(
+		self.library_manager = LibraryManager(
 			file_service=self.file_service,
 			metadata_service=self.metadata_service,
 			album_service=self.album_service,
@@ -97,7 +97,7 @@ class LibraryServiceTests(unittest.TestCase):
 		@brief Vérifie la conversion des textes avant la modification.
 		"""
 		file_path = Path("music.mp3")
-		result = self.library_service.update_metadata_from_text(
+		result = self.library_manager.update_metadata_from_text(
 			file_path=file_path,
 			title_text="  New title  ",
 			artist_text=" New artist ",
@@ -124,14 +124,14 @@ class LibraryServiceTests(unittest.TestCase):
 		self.album_service.lyrics_service.get_lyrics.return_value = "Paroles du morceau"
 		track = Track(Path("song.mp3"), AudioFormat.MP3,
 			Metadata(title="Titre", artist="Artiste", album_title="Album"), 180)
-		lyrics = self.library_service.fetch_lyrics_for_track(track)
+		lyrics = self.library_manager.fetch_lyrics_for_track(track)
 		self.assertEqual(lyrics, "Paroles du morceau")
 		self.assertEqual(track.lyrics, lyrics)
 		self.assertIsNone(self.album_service.received_search)
 		self.album_service.lyrics_service.get_lyrics.assert_called_once_with(
 			title="Titre", artist="Artiste", album_title="Album", duration_seconds=180)
 		self.album_service.lyrics_service.get_lyrics.return_value = None
-		self.assertIsNone(self.library_service.fetch_lyrics_for_track(track))
+		self.assertIsNone(self.library_manager.fetch_lyrics_for_track(track))
 		self.assertIsNone(track.lyrics)
 
 	@unittest.skipUnless(
@@ -151,7 +151,7 @@ class LibraryServiceTests(unittest.TestCase):
 			shutil.copy2(MP3_FILE, mp3_copy)
 			shutil.copy2(FLAC_FILE, flac_copy)
 
-			tracks = LibraryService().scan_library(root)
+			tracks = LibraryManager().scan_library(root)
 
 			self.assertEqual(len(tracks), 2)
 			self.assertEqual(
