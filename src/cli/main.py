@@ -62,7 +62,6 @@ def create_parser():
 	parser.add_argument("--album", metavar="ALBUM", help="modifie l'album avec -f")
 	parser.add_argument("--track-number", metavar="NUMÉRO", help="modifie le numéro de piste avec -f")
 	parser.add_argument("--year", metavar="ANNÉE", help="modifie l'année avec -f")
-	parser.add_argument("--duration", nargs="?", const="", help=argparse.SUPPRESS)
 	parser.add_argument("-ai", "--album-info", action="store_true", help="recherche et affiche l'album et ses pistes avec -f")
 	parser.add_argument("-l", "--lyrics", action="store_true", help="affiche les paroles ; avec -ai, permet de choisir les pistes")
 	return parser
@@ -96,9 +95,7 @@ def parse_arguments(arguments=None):
 	"""
 	parser = create_parser()
 	args = parser.parse_args(arguments)
-	if args.duration is not None:
-		parser.error("La durée ne peut pas être modifiée : elle dépend du contenu audio.")
-
+	# un seul mode requis parmi -f, -d et -p
 	if not args.file and not args.directory and not args.play:
 		parser.error("aucun argument fourni ; utilisez -h pour afficher l'aide")
 
@@ -170,6 +167,7 @@ def display_metadata(heading, metadata, duration_seconds):
 	if heading:
 		print(f"{heading} :")
 
+	# valeur de secours pour les tags vides
 	title = metadata.title or "Non renseigné"
 	artist = metadata.artist or "Non renseigné"
 	album_title = metadata.album_title or "Non renseigné"
@@ -228,8 +226,10 @@ def choose_album_lyrics(album):
 		try:
 			number = int(choice)
 		except ValueError:
+			# 0 pour une saisie non numerique, traite comme un numero hors limites
 			number = 0
 		if 1 <= number <= len(album.tracks):
+			# numeros affiches a partir de 1, indcies a partir de 0
 			track = album.tracks[number - 1]
 			display_lyrics(track.title, track.lyrics)
 		else:
@@ -275,9 +275,10 @@ def process_file(args, library_manager):
 			track_number_text=args.track_number,
 			year_text=args.year,
 		)
-		# L'aperçu utilise une copie pour conserver les valeurs d'orgine en cas de refus
+		# copie des tags pour l'apercu avant confirmaton
 		preview = copy(track.metadata)
 		for field, value in vars(changes).items():
+			# tag conserve si None
 			if value is not None:
 				setattr(preview, field, value)
 
@@ -308,6 +309,7 @@ def process_file(args, library_manager):
 		if args.lyrics:
 			choose_album_lyrics(album)
 	elif args.lyrics:
+		# recherche LRCLIB a partir des tags du morceau avec -l seul
 		print("\nRecherche des paroles du morceau...")
 		lyrics = library_manager.fetch_lyrics_for_track(track)
 		display_lyrics(track.metadata.title, lyrics)
@@ -320,7 +322,7 @@ def read_command():
 	if not sys.stdin.isatty():
 		return None
 
-	# Le délai nul permet de continuer à surveiler la lecture sans attendre de saisie
+	# delai nul pour verifier la saisie sans bloquer la lecture
 	ready_streams = select.select([sys.stdin], [], [], 0)[0]
 	if not ready_streams:
 		return None
@@ -353,7 +355,7 @@ def process_play(args, library_manager):
 			print(f"Lecture en cours : {file_path}")
 		print("Tapez q puis Entrée pour arrêter, k puis Entrée pour pause/reprise.")
 
-		# La boucle reste active en pause et entre deux pistes de la playlist
+		# boucle active en pause et entre deux pistes
 		while is_paused or is_playlist or library_manager.is_playing():
 			command = read_command()
 			if command == "q":
@@ -370,9 +372,11 @@ def process_play(args, library_manager):
 					is_paused = True
 					print("Lecture en pause.")
 			if is_playlist and not is_paused:
+				# passage a la piste suivante si necessaire, None en fin de playlist
 				current_track = library_manager.update_playlist_playback()
 				if current_track is None:
 					break
+			# pause de 100 ms pour limiter les verifications
 			time.sleep(0.1)
 
 	except KeyboardInterrupt:
@@ -403,6 +407,7 @@ def main(arguments=None, library_manager=None):
 
 	try:
 		if library_manager is None:
+			# gestionnaire de test fourni en argument
 			from library.services.library_manager import LibraryManager
 			library_manager = LibraryManager()
 		if args.directory:
