@@ -1,5 +1,5 @@
 """
-@brief Affiche le panneau de droite de la bibliothèque.
+@brief Affiche le panneau de droite de la bibliothèque
 """
 
 import tkinter as tk
@@ -13,25 +13,25 @@ from gui.metadata_dialog import MetadataForm
 
 class MetadataPanel:
 	"""
-	@brief Regroupe la zone de pochette et les onglets Métadonnées et Paroles.
+	@brief Regroupe la zone de pochette et les onglets Métadonnées et Paroles
 	"""
 
 	def __init__(self, cadreParent, metadata_message, on_save_metadata, on_search_lyrics, on_search_cover,on_show_album_info):
 		"""
-		@brief Construit le panneau et affiche l'onglet Métadonnées.
-		@param on_search_lyrics Action qui recherche les paroles de l'album
-		@param cadreParent Cadre principal qui contient le panneau.
-		@param metadata_message Variable contenant le message du formulaire.
+		@brief Construit le panneau et affiche l'onglet Métadonnées
+		@param cadreParent Cadre principal qui contient le panneau
+		@param metadata_message Variable contenant le mesage du formulaire
 		@param on_save_metadata Action appelée par le bouton Enregistrer
-		@param on_search_cover Action appelée pour chercher une pochette sur Internet.
-		@param on_show_album_info Action qui affiche les informations de l'album
+		@param on_search_lyrics Action appelée quand on ouvre l’onglet Paroles pour chercher les paroles du morceau
+		@param on_search_cover Action appelée pour chercher une pochette sur Internet
+		@param on_show_album_info Actio qui affiche les informations de l'album
 		"""
 		self.cadre = tk.Frame(cadreParent, bg="#ffffff")
 		self.on_search_lyrics = on_search_lyrics
 		self.cadre.pack(side=tk.RIGHT, fill=tk.Y, padx=15, pady=10)
 
-		# Place le bouton d'information à droite de la pochette.
-		cadrePochette = tk.Frame(self.cadre, bg="#ffffff")
+		# Place le bouton d'information à droite de la pochette
+		cadrePochette =tk.Frame(self.cadre, bg="#ffffff")
 		cadrePochette.pack(pady=10)
 
 		self.canvasPochette = tk.Canvas(cadrePochette, width=160, height=160, bg="#f1f5f9")
@@ -75,16 +75,16 @@ class MetadataPanel:
 		self.afficher_onglet("metadonnees")
 
 	def effacer_pochette(self):
-		"""@brief Efface la pochette et réaffiche le message d'attente."""
+		"""@brief Efface la pochette et affiche le message « Pochette indisponible » """
 		self.canvasPochette.delete("all")
 		self.imagePochette = None
 		self.canvasPochette.create_text(80, 80, text="Pochette indisponible")
 
 	def afficher_bouton_pochette(self, visible):
 		"""
-		@brief Affiche ou masque le bouton de recherche de pochette.
+		@brief Affiche ou masque le bouton de recherche de pochette
 
-		@param visible True pour afficher le bouton.
+		@param visible True pour afficher le bouton
 		"""
 		if visible:
 			self.boutonRecherchePochette.pack(before=self.metadata_form.save_metadata_button, pady=5)
@@ -93,13 +93,13 @@ class MetadataPanel:
 
 	def afficher_pochette(self, donneesImage):
 		"""
-		@brief Affiche une pochette PNG au centre du carré.
+		@brief Affiche une pochette PNG au centre du carre
 
-		@param donneesImage Contenu du PNG fourni par le service.
+		@param donneesImage Contenu du PNG fourni par le servic
 		"""
 		image = tk.PhotoImage(master=self.canvasPochette, data=donneesImage)
 
-		# Réduit l'image pour qu'elle tienne dans le carré de 160 pixels.
+		# Réduit l'image pour qu'elle tienne dans le carré de 160 pixels
 		dimension = max(image.width(), image.height())
 		facteur = (dimension + 159) // 160
 		self.imagePochette = image.subsample(facteur, facteur)
@@ -109,10 +109,9 @@ class MetadataPanel:
 
 	def afficher_pochette_jpeg(self, sourceImage):
 		"""
-		@brief Affiche une pochette JPEG locale ou téléchargée.
-
-		@param sourceImage Chemin du fichier ou données JPEG téléchargées.
-		@return True si la pochette a été affichée.
+		@brief Affiche une pochette JPEG locale ou téléchargée
+		@param sourceImage Chemin du fichier ou données JPEG téléchargée
+		@return True si la pochette est affichée, False si la lecture ou l’affichage de l’image échoue
 		"""
 		try:
 			if isinstance(sourceImage, bytes):
@@ -124,15 +123,15 @@ class MetadataPanel:
 			else:
 				image = pygame.image.load(str(sourceImage))
 
-			# Présente les pixels au format PPM, que PhotoImage peut lire.
 			largeur, hauteur = image.get_size()
 
-			# Ajuste la pochette au carré en conservant ses proportions.
+			#ajuste la pochette au carre en conservant ses proportions
 			dimension = max(largeur, hauteur)
 			largeur = max(1, round(160 * largeur / dimension))
 			hauteur = max(1, round(160 * hauteur / dimension))
 			image = pygame.transform.smoothscale(image, (largeur, hauteur))
 
+			# On prépare l’image pour que Tkinter puisse l’afficher
 			entete = f"P6\n{largeur} {hauteur}\n255\n".encode("ascii")
 			pixels = pygame.image.tobytes(image, "RGB")
 			self.afficher_pochette(entete + pixels)
@@ -143,16 +142,16 @@ class MetadataPanel:
 
 	def afficher_infos_album(self, fenetre, album):
 		"""
-		@brief Ouvre la fiche de l'album et permet de consulter ses pistes.
+		@brief Ouvre la fiche de l'album et permet de consulter ses pistes
 
-		@param fenetre Fenêtre principale utilisée pour centrer la fiche.
-		@param album Album dont les informations et les pistes sont affichées.
+		@param fenetre Fenêtre principale utilisée pour centrer la fiche
+		@param album Album dont les informations et les pistes sont affichées
 		"""
-		# Affiche les informations de l'album en haut de la fenêtre.
+		# Affiche les informations de l'album en haut de la fenêtre
 		fenetreAlbum = tk.Toplevel(fenetre)
 		fenetreAlbum.title("Informations de l’album")
 
-		# Agrandit la fiche et la centre sur la fenêtre principale.
+		# Agrandit la fiche et la centre sur la fenêtre principale
 		largeur = 620
 		hauteur = 560
 		positionX = fenetre.winfo_x() + (fenetre.winfo_width() - largeur) // 2
@@ -169,7 +168,7 @@ class MetadataPanel:
 		tk.Label(fenetreAlbum, text=informations, justify=tk.LEFT, anchor=tk.W).pack(fill=tk.X, padx=15, pady=10)
 		tk.Label(fenetreAlbum, text="Pistes de l’album").pack(anchor=tk.W, padx=15)
 
-		# Le menu contient les titres dans le même ordre que les pistes de l'album.
+		#Le menu contient les titres dans le même ordre que les pistes de l'album
 		titres = [piste.title for piste in album.tracks]
 		menuPistes = ttk.Combobox(fenetreAlbum, values=titres, state="readonly")
 		menuPistes.pack(fill=tk.X, padx=15, pady=(0, 10))
@@ -190,12 +189,11 @@ class MetadataPanel:
 
 	def afficher_piste_album(self, album, indice, detailsPiste, zoneParoles):
 		"""
-		@brief Affiche les informations et les paroles de la piste choisie.
-
-		@param album Album affiché dans la fenêtre.
-		@param indice Position du titre dans le menu.
-		@param detailsPiste Étiquette des informations de la piste.
-		@param zoneParoles Zone qui affiche les paroles.
+		@brief Affiche les informations et les paroles de la piste choisie
+		@param album Album affiché dans la fenêtre
+		@param indice Position du titre dans le menu
+		@param detailsPiste Étiquette des informations de la piste
+		@param zoneParoles Zone qui affiche les paroles
 		"""
 		if indice < 0:
 			return
@@ -215,7 +213,7 @@ class MetadataPanel:
 
 		detailsPiste.config(text=f"Disque : {disque}\nPiste : {position}\nDurée : {duree}")
 
-		# Remplace les paroles affichées à chaque choix dans le menu.
+		#remplace les paroles affichées à chaque choix dans le menu
 		zoneParoles.config(state=tk.NORMAL)
 		zoneParoles.delete("1.0", tk.END)
 		zoneParoles.insert(tk.END, piste.lyrics or "Paroles indisponibles.")
@@ -223,11 +221,10 @@ class MetadataPanel:
 
 	def afficher_paroles(self, texte):
 		"""
-		@brief Affiche les paroles ou un message dans l'onglet Paroles.
-
-		@param texte Texte à afficher.
+		@brief Affiche les paroles ou un message dans l'onglet Paroles
+		@param texte Texte à afficher
 		"""
-		# La zone est modifiable seulement pendant la mise à jour du texte.
+		#la zone est modifiable seulement pendant la mise à jour du texte
 		self.texteParoles.config(state=tk.NORMAL)
 		self.texteParoles.delete("1.0", tk.END)
 		self.texteParoles.insert(tk.END, texte)
@@ -236,11 +233,11 @@ class MetadataPanel:
 
 	def afficher_onglet(self, onglet):
 		"""
-		@brief Affiche le contenu de l'onglet choisi.
+		@brief Affiche le contenu de l'onglet choisi
 
-		@param onglet Nom de l'onglet à afficher.
+		@param onglet Nom de l'onglet à afficher
 		"""
-		# Les deux onglets partagent le même emplacement sous la pochette.
+		# Les deux onglets partagent le même emplacement sous la pochette
 		self.cadreOngletMetadonnees.pack_forget()
 		self.cadreOngletParoles.pack_forget()
 
