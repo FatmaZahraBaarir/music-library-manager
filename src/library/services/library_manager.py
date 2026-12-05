@@ -8,7 +8,7 @@ from library.models.track import Track
 from library.services.common.text_utils import TextUtils
 
 
-class LibraryService(LibraryInterface):
+class LibraryManager(LibraryInterface):
 	"""
 	@brief Centralise les fonctionnalités utilisées par le CLI et la GUI.
 

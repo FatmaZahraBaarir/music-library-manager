@@ -12,21 +12,21 @@ class PlaylistDialog:
 	@brief Permet de nommer une playlist et de choisir ses morceaux
 	"""
 
-	def __init__(self, cadrePlaylist, library_service, on_playlist_created, on_cancel):
+	def __init__(self, cadrePlaylist, library_manager, on_playlist_created, on_cancel):
 		"""
 		@brief Construit le formulaire de création d'une playlist
 		@param cadrePlaylist Cadre qui contient le formulaire
 		@type cadrePlaylist tkinter.Frame
-		@param library_service Service de la bibliothèque
-		@type library_service LibraryService
-		@param on_playlist_created Action qui reçoit la playlist apres validation
-		@param on_cancel Action appelee si l'utilisateur annule la création
+		@param library_manager Service de la bibliothèque.
+		@type library_manager LibraryManager
+		@param on_playlist_created Action qui reçoit la playlist après validation.
+		@param on_cancel Action appelée si l'utilisateur annule la création.
 		"""
-		self.library_service = library_service
+		self.library_manager = library_manager
 		self.on_playlist_created = on_playlist_created
 
-		#la playlist reçoit les morceaux avant la validation de son nom
-		self.playlist = self.library_service.create_empty_playlist("")
+		# La playlist reçoit les morceaux avant la validation de son nom.
+		self.playlist = self.library_manager.create_empty_playlist("")
 
 		self.titre_label = tk.Label(cadrePlaylist, text="Créer une playlist", font=("Arial", 16), bg="#ffffff",fg="#1e293b")
 		self.titre_label.pack(pady=15)
@@ -70,13 +70,14 @@ class PlaylistDialog:
 
 
 	@staticmethod
-	def add_tracks(library_service, playlist, chemins):
+	def add_tracks(library_manager, playlist, chemins):
 		"""
-		@brief Ajoute les fichiers audio valides à la playlist
-		@param library_service Service utilisé pour ajouter un morceau
-		@param playlist Playlist à compléter
-		@param chemins Chemins des fichiers sélectionnés
-		@return Les morceaux ajoutés et le nombre de fichiers en erreur
+		@brief Ajoute les fichiers audio valides à la playlist.
+
+		@param library_manager Service utilisé pour ajouter un morceau.
+		@param playlist Playlist à compléter.
+		@param chemins Chemins des fichiers sélectionnés.
+		@return Les morceaux ajoutés et le nombre de fichiers en erreur.
 		"""
 		morceauxAjoutes = []
 		nombreErreurs = 0
@@ -84,7 +85,7 @@ class PlaylistDialog:
 		#un fichier illisible est compté et la boucle passe au suivant
 		for chemin in chemins:
 			try:
-				morceau = library_service.add_track_to_playlist(playlist, chemin)
+				morceau = library_manager.add_track_to_playlist(playlist, chemin)
 			except ValueError:
 				nombreErreurs += 1
 			else:
@@ -97,7 +98,7 @@ class PlaylistDialog:
 		cheminsFichiers = filedialog.askopenfilenames(title="Choisir des morceaux", filetypes=[("Fichiers audio", "*.mp3 *.flac")])
 		if not cheminsFichiers:
 			return
-		morceauxAjoutes, nombreErreurs = self.add_tracks(self.library_service, self.playlist, cheminsFichiers)
+		morceauxAjoutes, nombreErreurs = self.add_tracks(self.library_manager, self.playlist, cheminsFichiers)
 
 		#le formulaire affiche uniquement le nom des fichiers ajoutés
 		for morceau in morceauxAjoutes:
@@ -123,7 +124,7 @@ class PlaylistDialog:
 
 		#le service explore les sous-dossiers et filtre les MP3 et FLAC
 		try:
-			fichiersAudio = self.library_service.find_audio_files(cheminDossier)
+			fichiersAudio = self.library_manager.find_audio_files(cheminDossier)
 		except ValueError as erreur:
 			messagebox.showwarning("Dossier inaccessible", str(erreur))
 			return
@@ -132,7 +133,7 @@ class PlaylistDialog:
 			messagebox.showinfo("Aucun morceau", "Aucun fichier MP3 ou FLAC reconnu dans ce dossier.")
 			return
 
-		morceauxAjoutes, nombreErreurs = self.add_tracks(self.library_service, self.playlist, fichiersAudio)
+		morceauxAjoutes, nombreErreurs = self.add_tracks(self.library_manager, self.playlist, fichiersAudio)
 		dossier = Path(cheminDossier)
 
 		#le chemin relatif permet de voir dans quel sous-dossier se trouve chaque morceau

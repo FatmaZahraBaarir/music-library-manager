@@ -86,7 +86,7 @@ class Sidebar:
 			self.cadreAccueil.config(bg="#94a3b8")
 		elif vue== "creation":
 			self.cadreCreation.config(bg="#94a3b8")
-		elif vue== "playlist":
+		elif vue == "playlist":
 			for playlistAssociee, cadreBouton, bouton in self.boutonsPlaylists:
 				if playlistAssociee is playlist:
 					cadreBouton.config(bg="#94a3b8")

@@ -18,14 +18,16 @@ class XspfServiceTests(unittest.TestCase):
 	"""Teste la sauvegarde des playlists XSPF."""
 
 	def test_save_playlist_with_one_track(self):
-		"""Vérifie la sauvegarde d'un morceau."""
+		"""Vérifie la sauvegade d'un morceau."""
 		with tempfile.TemporaryDirectory() as directory:
+			# chemin ficitf pour tester l'ecriture du XSPF
 			music_path = Path(directory) / "music.mp3"
 			track = Track(music_path, AudioFormat.MP3)
 			playlist = Playlist("Ma playlist", tracks=[track])
 			output_path = Path(directory) / "playlist.xspf"
 
 			XspfService().save_playlist(playlist, output_path)
+			# lecture directe du XML, independante de load_playlist
 			root = ET.parse(output_path).getroot()
 
 			location_tag = (
@@ -50,6 +52,7 @@ class XspfServiceTests(unittest.TestCase):
 			output_path = Path(directory) / "playlist.xspf"
 			service = XspfService()
 
+			# controle du chemin et du format apres relecture
 			service.save_playlist(Playlist("Ma playlist", tracks=[track]), output_path)
 			loaded_playlist = service.load_playlist(output_path)
 			loaded_track = loaded_playlist.tracks[0]
@@ -66,6 +69,7 @@ class XspfServiceTests(unittest.TestCase):
 		"""Vérifie le refus d'un XML invalide."""
 		with tempfile.TemporaryDirectory() as directory:
 			invalid_file = Path(directory) / "playlist.xspf"
+			# balise non fermee pour produire un XML invalide
 			invalid_file.write_text("<playlist>", encoding="utf-8")
 
 			print("\nXML invalide refusé :")

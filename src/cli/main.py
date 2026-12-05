@@ -1,3 +1,5 @@
+"""Point d'entrée de l'interface en ligne de commande."""
+
 import argparse
 import select
 import sys
@@ -58,9 +60,8 @@ def create_parser():
 	parser.add_argument("--title", metavar="TITRE", help="modifie le titre avec -f")
 	parser.add_argument("--artist", metavar="ARTISTE", help="modifie l'artiste avec -f")
 	parser.add_argument("--album", metavar="ALBUM", help="modifie l'album avec -f")
-	parser.add_argument("--track-number",metavar="NUMÉRO",help="modifie le numéro de piste avec -f",)
+	parser.add_argument("--track-number", metavar="NUMÉRO", help="modifie le numéro de piste avec -f")
 	parser.add_argument("--year", metavar="ANNÉE", help="modifie l'année avec -f")
-	parser.add_argument("--duration", nargs="?", const="", help=argparse.SUPPRESS)
 	parser.add_argument("-ai", "--album-info", action="store_true", help="recherche et affiche l'album et ses pistes avec -f")
 	parser.add_argument("-l", "--lyrics", action="store_true", help="affiche les paroles ; avec -ai, permet de choisir les pistes")
 	return parser
@@ -68,7 +69,6 @@ def create_parser():
 
 def has_metadata_update(args):
 	"""Indique si l'utilisateur demande une modification de métadonnées."""
-	# option absente vaut par defaut None
 	metadata_values = (
 		args.title,
 		args.artist,
@@ -95,9 +95,7 @@ def parse_arguments(arguments=None):
 	"""
 	parser = create_parser()
 	args = parser.parse_args(arguments)
-	if args.duration is not None:
-		parser.error("La durée ne peut pas être modifiée : elle dépend du contenu audio.")
-
+	# un seul mode requis parmi -f, -d et -p
 	if not args.file and not args.directory and not args.play:
 		parser.error("aucun argument fourni ; utilisez -h pour afficher l'aide")
 
@@ -115,14 +113,17 @@ def parse_arguments(arguments=None):
 	return args
 
 
-def process_directory(args, library_service):
+def process_directory(args, library_manager):
 	"""
 	@brief Explore un dossier et sauvegarde la playlist XSPF obtenue.
 
+	Sans -o, la playlist est écrite dans default_playlist.xspf
+	dans le dosier depuis lequel la commande est lancée.
+
 	@param args Arguments contenant le dossier et le chemin de sortie éventuel.
 	@type args argparse.Namespace
-	@param library_service Service principal de la bibliothèque musicale.
-	@type library_service LibraryInterface
+	@param library_manager Service principal de la bibliothèque musicale.
+	@type library_manager LibraryInterface
 	@return Code de succès du traitement.
 	@rtype int
 	"""
@@ -131,7 +132,7 @@ def process_directory(args, library_service):
 	else:
 		output_path = Path("default_playlist.xspf")
 
-	playlist = library_service.create_playlist_from_directory(
+	playlist = library_manager.create_playlist_from_directory(
 		args.directory,
 		output_path,
 	)
@@ -166,6 +167,7 @@ def display_metadata(heading, metadata, duration_seconds):
 	if heading:
 		print(f"{heading} :")
 
+	# valeur de secours pour les tags vides
 	title = metadata.title or "Non renseigné"
 	artist = metadata.artist or "Non renseigné"
 	album_title = metadata.album_title or "Non renseigné"
@@ -199,7 +201,7 @@ def display_album(album):
 
 
 def display_lyrics(title, lyrics):
-	"""Affiche les paroles disponibles sans interrompre le choix des pistes."""
+	"""Affiche les paroles ou un message si elles sont indisponibles."""
 	print(f"\nParoles de « {title} » :")
 	print(lyrics if lyrics and lyrics.strip() else "Paroles indisponibles pour ce morceau.")
 
@@ -224,8 +226,10 @@ def choose_album_lyrics(album):
 		try:
 			number = int(choice)
 		except ValueError:
+			# 0 pour une saisie non numerique, traite comme un numero hors limites
 			number = 0
 		if 1 <= number <= len(album.tracks):
+			# numeros affiches a partir de 1, indcies a partir de 0
 			track = album.tracks[number - 1]
 			display_lyrics(track.title, track.lyrics)
 		else:
@@ -233,7 +237,7 @@ def choose_album_lyrics(album):
 
 
 def confirm_metadata_update():
-	"""Demande une confirmation explicite avant l'écriture des métadonnées."""
+	"""Accepte « o » ou « oui » avant l'écriture. Entrée seule annule."""
 	try:
 		answer = input(
 			"Confirmer l'écriture des métadonnées (Entrée = non) ? (o/n) "
@@ -244,18 +248,21 @@ def confirm_metadata_update():
 	return answer.strip().lower() in ("o", "oui")
 
 
-def process_file(args, library_service):
+def process_file(args, library_manager):
 	"""
-	@brief Lit et affiche les métadonnées du fichier audio demandé.
+	@brief Affiche les tags, propose leur modification et lance les recherches demandées.
 
-	@param args Arguments contenant le chemin du fichier audio.
+	L'aperçu précède la confirmaton et la recherche utilise les tags du morceau
+	après modification si l'utilisateur accepte.
+
+	@param args Chemin du fichier et options de modification ou de recherche.
 	@type args argparse.Namespace
-	@param library_service Service principal de la bibliothèque musicale.
-	@type library_service LibraryInterface
+	@param library_manager Service principal de la bibliothèque musicale.
+	@type library_manager LibraryInterface
 	@return Code de succès du traitement.
 	@rtype int
 	"""
-	track = library_service.read_track(args.file)
+	track = library_manager.read_track(args.file)
 	print(f"Fichier : {args.file}")
 
 	if has_metadata_update(args):
@@ -268,8 +275,10 @@ def process_file(args, library_service):
 			track_number_text=args.track_number,
 			year_text=args.year,
 		)
+		# copie des tags pour l'apercu avant confirmaton
 		preview = copy(track.metadata)
 		for field, value in vars(changes).items():
+			# tag conserve si None
 			if value is not None:
 				setattr(preview, field, value)
 
@@ -281,7 +290,7 @@ def process_file(args, library_service):
 		if not confirm_metadata_update():
 			print("Modification annulée. Aucun changement effectué.")
 		else:
-			track.metadata = library_service.update_metadata_from_text( # None si argument vide
+			track.metadata = library_manager.update_metadata_from_text(
 				file_path=args.file,
 				title_text=args.title,
 				artist_text=args.artist,
@@ -295,75 +304,83 @@ def process_file(args, library_service):
 
 	if args.album_info:
 		print("\nRecherche des informations de l'album et des paroles...")
-		album = library_service.fetch_album_for_track(track)
+		album = library_manager.fetch_album_for_track(track)
 		display_album(album)
 		if args.lyrics:
 			choose_album_lyrics(album)
 	elif args.lyrics:
+		# recherche LRCLIB a partir des tags du morceau avec -l seul
 		print("\nRecherche des paroles du morceau...")
-		lyrics = library_service.fetch_lyrics_for_track(track)
+		lyrics = library_manager.fetch_lyrics_for_track(track)
 		display_lyrics(track.metadata.title, lyrics)
 
 	return 0
 
 
 def read_command():
-	"""Retourne une commande validée par Entrée sans bloquer, sinon None."""
-	# stdin est l'entrée standard ; isatty() vérifie si elle vient d'un terminal.
+	"""Lit une commande validée par Entrée, ou renvoie None en l'absence de saisie."""
 	if not sys.stdin.isatty():
 		return None
 
-	# select() vérifie sans attendre (délai 0) si une saisie est disponible.
-	ready_streams, _, _ = select.select([sys.stdin], [], [], 0)
-	if ready_streams:
-		command = sys.stdin.readline()	# Lit une ligne de l'entrée standard.
-		command = command.strip()		# Retire les espaces et le saut de ligne.
-		command = command.lower()
-		return command
-	else:
+	# delai nul pour verifier la saisie sans bloquer la lecture
+	ready_streams = select.select([sys.stdin], [], [], 0)[0]
+	if not ready_streams:
 		return None
 
+	return sys.stdin.readline().strip().lower()
 
-def process_play(args, library_service):
-	"""Démarre un morceau ou une playlist et garde le CLI actif."""
+
+def process_play(args, library_manager):
+	"""
+	@brief Lit un morceau ou une playlist et traite les commandes du terminal.
+
+	La touche k suivie d'Entrée met en pause ou reprend la lecture.
+	La touche q suivie d'Entrée ou Ctrl+C arrête la lecture.
+
+	@param args Arguments contenant le chemin à lire.
+	@param library_manager Service qui contrôle le lecteur.
+	@return 0 à la fin de la lecture ou après un arrêt demandé.
+	"""
 	file_path = args.play
 	is_playlist = Path(file_path).suffix.lower() == ".xspf"
 	is_paused = False
 
 	try:
 		if is_playlist:
-			playlist = library_service.load_playlist(file_path)
-			library_service.play_playlist(playlist)
+			playlist = library_manager.load_playlist(file_path)
+			library_manager.play_playlist(playlist)
 			print(f"Lecture de la playlist : {file_path}")
 		else:
-			library_service.play_track(file_path)
+			library_manager.play_track(file_path)
 			print(f"Lecture en cours : {file_path}")
 		print("Tapez q puis Entrée pour arrêter, k puis Entrée pour pause/reprise.")
 
-		# Vérifie si le morceau est encore en cours
-		while is_paused or is_playlist or library_service.is_playing():
+		# boucle active en pause et entre deux pistes
+		while is_paused or is_playlist or library_manager.is_playing():
 			command = read_command()
 			if command == "q":
-				library_service.stop_playback()
+				library_manager.stop_playback()
 				print("Lecture arrêtée.")
 				return 0
 			if command == "k":
 				if is_paused:
-					library_service.resume_playback()
+					library_manager.resume_playback()
 					is_paused = False
 					print("Lecture reprise.")
 				else:
-					library_service.pause_playback()
+					library_manager.pause_playback()
 					is_paused = True
 					print("Lecture en pause.")
 			if is_playlist and not is_paused:
-				current_track = library_service.update_playlist_playback()
+				# passage a la piste suivante si necessaire, None en fin de playlist
+				current_track = library_manager.update_playlist_playback()
 				if current_track is None:
 					break
+			# pause de 100 ms pour limiter les verifications
 			time.sleep(0.1)
 
 	except KeyboardInterrupt:
-		library_service.stop_playback()
+		library_manager.stop_playback()
 		print("Lecture arrêtée.")
 		return 0
 
@@ -374,31 +391,33 @@ def process_play(args, library_service):
 	return 0
 
 
-def main(arguments=None, library_service=None):
+def main(arguments=None, library_manager=None):
 	"""
 	@brief Lance le programme en ligne de commande.
 
 	@param arguments Arguments à analyser, ou None pour utiliser ceux du terminal.
 	@type arguments list de str ou None
-	@param library_service Service fourni, ou None pour utiliser le service réel.
-	@type library_service LibraryInterface ou None
-	@return Code de sortie du programme.
+	@param library_manager Service fourni, ou None pour utiliser le service réel.
+	@type library_manager LibraryInterface ou None
+	@return 0 si l'action se termine normalement, 1 si elle échoue.
 	@rtype int
+	@raise SystemExit Code 0 pour l'aide ou 2 si les arguements sont invalides.
 	"""
 	args = parse_arguments(arguments)
 
 	try:
-		if library_service is None:
-			from library.services.library_service import LibraryService
-			library_service = LibraryService()
+		if library_manager is None:
+			# gestionnaire de test fourni en argument
+			from library.services.library_manager import LibraryManager
+			library_manager = LibraryManager()
 		if args.directory:
-			return process_directory(args, library_service)
+			return process_directory(args, library_manager)
 
 		if args.file:
-			return process_file(args, library_service)
+			return process_file(args, library_manager)
 
 		if args.play:
-			return process_play(args, library_service)
+			return process_play(args, library_manager)
 	except ImportError as error:
 		print(f"Erreur : dépendance Python absente ({error}).", file=sys.stderr)
 		return 1
