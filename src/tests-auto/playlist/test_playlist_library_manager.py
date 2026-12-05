@@ -49,7 +49,7 @@ class PlaylistLibraryManagerTests(unittest.TestCase):
 
 	def setUp(self):
 		self.xspf_service = FakeXspfService()
-		self.library_service = LibraryManager(
+		self.library_manager = LibraryManager(
 			file_service=object(),
 			metadata_service=object(),
 			metadata_input_service=object(),

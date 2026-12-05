@@ -18,10 +18,10 @@ def main():
 	fenetre = TkinterDnD.Tk()
 
 	# Service commun pour accéder aux fonctionnalités du projet.
-	library_service = LibraryManager()
+	library_manager = LibraryManager()
 
 	# Construction de l'interface dans la fenêtre.
-	interface = MainWindow(fenetre, library_service)
+	interface = MainWindow(fenetre, library_manager)
 
 	# Gestion des actions de l'utilisateur.
 	fenetre.mainloop()

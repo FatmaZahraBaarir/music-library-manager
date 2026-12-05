@@ -12,15 +12,15 @@ class PlayerBar:
 	@brief Gère l'affichage et les commandes de lecture.
 	"""
 
-	def __init__(self, cadreLecteur, library_service, fenetre):
+	def __init__(self, cadreLecteur, library_manager, fenetre):
 		"""
 		@brief Initialise la barre de lecture et crée ses commandes.
 		@param cadreLecteur Cadre qui contient la barre de lecture.
 		@type cadreLecteur tkinter.Frame
-		@param library_service Service utilisé pour la lecture audio.
+		@param library_manager Service utilisé pour la lecture audio.
 		@param fenetre Fenêtre parente des messages du lecteur.
 		"""
-		self.library_service = library_service
+		self.library_manager = library_manager
 		self.fenetre = fenetre
 		self.lecture_en_pause = False
 		self.files_en_lecture = []
@@ -89,13 +89,13 @@ class PlayerBar:
 			# Après Suivant, la sélection peut rester sur le morceau de départ.
 			if chemin_selectionne is None or chemin_selectionne == chemin_en_cours or chemin_selectionne == self.chemin_initial:
 				if self.lecture_en_pause:
-					self.library_service.resume_playback()
+					self.library_manager.resume_playback()
 					self.lecture_en_pause = False
 					self.play_button.config(text="⏸")
 					return
 
-				if self.library_service.is_playing():
-					self.library_service.pause_playback()
+				if self.library_manager.is_playing():
+					self.library_manager.pause_playback()
 					self.lecture_en_pause = True
 					self.play_button.config(text="▶")
 					return
@@ -104,7 +104,7 @@ class PlayerBar:
 				messagebox.showinfo("Lecture", "Sélectionne un morceau dans la liste.", parent=self.fenetre)
 				return
 
-			morceau = self.library_service.play_track(chemin_selectionne)
+			morceau = self.library_manager.play_track(chemin_selectionne)
 			self.lecture_auto = en_playlist
 			self.lecture_en_pause = False
 			self.chemin_initial = chemin_selectionne
@@ -139,7 +139,7 @@ class PlayerBar:
 
 		try:
 			chemin = self.files_en_lecture[nouvelle_position]
-			morceau = self.library_service.play_track(chemin)
+			morceau = self.library_manager.play_track(chemin)
 		except (OSError, ValueError) as erreur:
 			messagebox.showwarning("Lecture impossible", str(erreur), parent=self.fenetre)
 			return
@@ -156,7 +156,7 @@ class PlayerBar:
 		self.id_verification = None
 
 		# Une pause ne doit pas déclencher le passage au morceau suivant.
-		if self.lecture_en_pause or self.library_service.is_playing():
+		if self.lecture_en_pause or self.library_manager.is_playing():
 			self.id_verification = self.fenetre.after(300, self.verifier_fin_morceau)
 			return
 

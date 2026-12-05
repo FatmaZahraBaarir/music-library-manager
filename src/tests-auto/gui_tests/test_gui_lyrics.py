@@ -29,14 +29,14 @@ class GuiLyricsTests(unittest.TestCase):
 		window.fenetre = Mock()
 		window.player_bar = PlayerBar.__new__(PlayerBar)
 		window.player_bar.lecture_en_pause = False
-		window.library_service = Mock()
-		window.library_service.is_playing.return_value = False
-		window.library_service.fetch_lyrics_for_track.return_value = "Lyrics"
+		window.library_manager = Mock()
+		window.library_manager.is_playing.return_value = False
+		window.library_manager.fetch_lyrics_for_track.return_value = "Lyrics"
 
 		window.on_search_lyrics()
 
-		window.library_service.fetch_lyrics_for_track.assert_called_once_with(track)
-		window.library_service.fetch_album_for_track.assert_not_called()
+		window.library_manager.fetch_lyrics_for_track.assert_called_once_with(track)
+		window.library_manager.fetch_album_for_track.assert_not_called()
 		window.metadata_panel.afficher_paroles.assert_called_with(
 			"Song\n\nLyrics"
 		)

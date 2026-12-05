@@ -15,7 +15,7 @@ from cli.main import main
 from library.models.album import Album
 from library.models.album_track_info import AlbumTrackInfo
 from library.models.playlist import Playlist
-from library.services.library_service import LibraryService
+from library.services.library_manager import LibraryManager
 
 
 AUDIO_FILE = Path(__file__).resolve().parents[1] / "fixtures" / "audio" / "sample.mp3"
@@ -29,7 +29,7 @@ class CliTests(unittest.TestCase):
 	def run_cli(self, arguments, service=None):
 		"""Exécute le CLI et capture les messages du terminal."""
 		with redirect_stdout(self.output), redirect_stderr(self.errors):
-			return main(arguments, library_service=service)
+			return main(arguments, library_manager=service)
 
 	def test_help(self):
 		with self.assertRaises(SystemExit) as exit_info:
@@ -79,7 +79,7 @@ class CliTests(unittest.TestCase):
 		with TemporaryDirectory() as directory:
 			audio_copy = Path(directory) / AUDIO_FILE.name
 			shutil.copyfile(AUDIO_FILE, audio_copy)
-			library = LibraryService()
+			library = LibraryManager()
 			original_title = library.read_metadata(audio_copy).title
 			arguments = ["-f", str(audio_copy), "--title", "Nouveau titre"]
 
@@ -112,7 +112,7 @@ class CliTests(unittest.TestCase):
 		service.play_playlist.assert_called_once_with(playlist)
 
 	def test_show_album_and_choose_lyrics(self):
-		library = LibraryService()
+		library = LibraryManager()
 		album = Album(
 			"Mon album", "Mon artiste",
 			tracks=[AlbumTrackInfo("Mon morceau", lyrics="Paroles de test")],
@@ -127,7 +127,7 @@ class CliTests(unittest.TestCase):
 		self.assertIn("Paroles de test", self.output.getvalue())
 
 	def test_show_lyrics_when_unavailable(self):
-		library = LibraryService()
+		library = LibraryManager()
 
 		with patch.object(library, "fetch_lyrics_for_track", return_value=None):
 			self.assertEqual(self.run_cli(["-f", str(AUDIO_FILE), "-l"], library), 0)

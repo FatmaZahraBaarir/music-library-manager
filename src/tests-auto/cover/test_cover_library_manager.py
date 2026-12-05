@@ -58,7 +58,7 @@ class FakeCoverService:
 class CoverLibraryManagerTests(unittest.TestCase):
 	"""@brief Vérifie l'accès aux pochettes par la façade commune."""
 
-	def _library_service(self, cover_service, album_service=None):
+	def _library_manager(self, cover_service, album_service=None):
 		return LibraryManager(
 			file_service=object(),
 			metadata_service=object(),
@@ -87,10 +87,10 @@ class CoverLibraryManagerTests(unittest.TestCase):
 		candidate = Cover(b"image", "image/png", is_validated=False)
 		cover_service = FakeCoverService(remote_cover=candidate)
 		album_service = FakeAlbumService()
-		library_service = self._library_service(cover_service, album_service)
+		library_manager = self._library_manager(cover_service, album_service)
 		track = self._track()
 
-		result = library_service.find_cover_for_track(track)
+		result = library_manager.find_cover_for_track(track)
 
 		self.assertIs(result, candidate)
 		self.assertEqual(album_service.calls, [("Artist", "Album")])
