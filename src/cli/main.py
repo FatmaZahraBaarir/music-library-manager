@@ -1,3 +1,5 @@
+"""Point d'entrée de l'interface en ligne de commande."""
+
 import argparse
 import select
 import sys
@@ -58,7 +60,7 @@ def create_parser():
 	parser.add_argument("--title", metavar="TITRE", help="modifie le titre avec -f")
 	parser.add_argument("--artist", metavar="ARTISTE", help="modifie l'artiste avec -f")
 	parser.add_argument("--album", metavar="ALBUM", help="modifie l'album avec -f")
-	parser.add_argument("--track-number",metavar="NUMÉRO",help="modifie le numéro de piste avec -f",)
+	parser.add_argument("--track-number", metavar="NUMÉRO", help="modifie le numéro de piste avec -f")
 	parser.add_argument("--year", metavar="ANNÉE", help="modifie l'année avec -f")
 	parser.add_argument("--duration", nargs="?", const="", help=argparse.SUPPRESS)
 	parser.add_argument("-ai", "--album-info", action="store_true", help="recherche et affiche l'album et ses pistes avec -f")
@@ -68,7 +70,6 @@ def create_parser():
 
 def has_metadata_update(args):
 	"""Indique si l'utilisateur demande une modification de métadonnées."""
-	# option absente vaut par defaut None
 	metadata_values = (
 		args.title,
 		args.artist,
@@ -118,6 +119,9 @@ def parse_arguments(arguments=None):
 def process_directory(args, library_service):
 	"""
 	@brief Explore un dossier et sauvegarde la playlist XSPF obtenue.
+
+	Sans -o, la playlist est écrite dans default_playlist.xspf
+	dans le dosier depuis lequel la commande est lancée.
 
 	@param args Arguments contenant le dossier et le chemin de sortie éventuel.
 	@type args argparse.Namespace
@@ -199,7 +203,7 @@ def display_album(album):
 
 
 def display_lyrics(title, lyrics):
-	"""Affiche les paroles disponibles sans interrompre le choix des pistes."""
+	"""Affiche les paroles ou un message si elles sont indisponibles."""
 	print(f"\nParoles de « {title} » :")
 	print(lyrics if lyrics and lyrics.strip() else "Paroles indisponibles pour ce morceau.")
 
@@ -233,7 +237,7 @@ def choose_album_lyrics(album):
 
 
 def confirm_metadata_update():
-	"""Demande une confirmation explicite avant l'écriture des métadonnées."""
+	"""Accepte « o » ou « oui » avant l'écriture. Entrée seule annule."""
 	try:
 		answer = input(
 			"Confirmer l'écriture des métadonnées (Entrée = non) ? (o/n) "
@@ -246,9 +250,12 @@ def confirm_metadata_update():
 
 def process_file(args, library_service):
 	"""
-	@brief Lit et affiche les métadonnées du fichier audio demandé.
+	@brief Affiche les tags, propose leur modification et lance les recherches demandées.
 
-	@param args Arguments contenant le chemin du fichier audio.
+	L'aperçu précède la confirmaton et la recherche utilise les tags du morceau
+	après modification si l'utilisateur accepte.
+
+	@param args Chemin du fichier et options de modification ou de recherche.
 	@type args argparse.Namespace
 	@param library_service Service principal de la bibliothèque musicale.
 	@type library_service LibraryInterface
@@ -268,6 +275,7 @@ def process_file(args, library_service):
 			track_number_text=args.track_number,
 			year_text=args.year,
 		)
+		# L'aperçu utilise une copie pour conserver les valeurs d'orgine en cas de refus
 		preview = copy(track.metadata)
 		for field, value in vars(changes).items():
 			if value is not None:
@@ -281,7 +289,7 @@ def process_file(args, library_service):
 		if not confirm_metadata_update():
 			print("Modification annulée. Aucun changement effectué.")
 		else:
-			track.metadata = library_service.update_metadata_from_text( # None si argument vide
+			track.metadata = library_service.update_metadata_from_text(
 				file_path=args.file,
 				title_text=args.title,
 				artist_text=args.artist,
@@ -308,24 +316,29 @@ def process_file(args, library_service):
 
 
 def read_command():
-	"""Retourne une commande validée par Entrée sans bloquer, sinon None."""
-	# stdin est l'entrée standard ; isatty() vérifie si elle vient d'un terminal.
+	"""Lit une commande validée par Entrée, ou renvoie None en l'absence de saisie."""
 	if not sys.stdin.isatty():
 		return None
 
-	# select() vérifie sans attendre (délai 0) si une saisie est disponible.
-	ready_streams, writable_streams, exceptional_streams = select.select([sys.stdin], [], [], 0)
-	if ready_streams:
-		command = sys.stdin.readline()	# Lit une ligne de l'entrée standard.
-		command = command.strip()		# Retire les espaces et le saut de ligne.
-		command = command.lower()
-		return command
-	else:
+	# Le délai nul permet de continuer à surveiler la lecture sans attendre de saisie
+	ready_streams = select.select([sys.stdin], [], [], 0)[0]
+	if not ready_streams:
 		return None
+
+	return sys.stdin.readline().strip().lower()
 
 
 def process_play(args, library_service):
-	"""Démarre un morceau ou une playlist et garde le CLI actif."""
+	"""
+	@brief Lit un morceau ou une playlist et traite les commandes du terminal.
+
+	La touche k suivie d'Entrée met en pause ou reprend la lecture.
+	La touche q suivie d'Entrée ou Ctrl+C arrête la lecture.
+
+	@param args Arguments contenant le chemin à lire.
+	@param library_service Service qui contrôle le lecteur.
+	@return 0 à la fin de la lecture ou après un arrêt demandé.
+	"""
 	file_path = args.play
 	is_playlist = Path(file_path).suffix.lower() == ".xspf"
 	is_paused = False
@@ -340,7 +353,7 @@ def process_play(args, library_service):
 			print(f"Lecture en cours : {file_path}")
 		print("Tapez q puis Entrée pour arrêter, k puis Entrée pour pause/reprise.")
 
-		# Vérifie si le morceau est encore en cours
+		# La boucle reste active en pause et entre deux pistes de la playlist
 		while is_paused or is_playlist or library_service.is_playing():
 			command = read_command()
 			if command == "q":
@@ -382,8 +395,9 @@ def main(arguments=None, library_service=None):
 	@type arguments list de str ou None
 	@param library_service Service fourni, ou None pour utiliser le service réel.
 	@type library_service LibraryInterface ou None
-	@return Code de sortie du programme.
+	@return 0 si l'action se termine normalement, 1 si elle échoue.
 	@rtype int
+	@raise SystemExit Code 0 pour l'aide ou 2 si les arguements sont invalides.
 	"""
 	args = parse_arguments(arguments)
 

@@ -381,7 +381,7 @@ class MainWindow:
 			self.library_view.files_list.dnd_bind("<<DragInitCmd>>", self.on_drag_track)
 			self.library_view.files_list.dnd_bind("<<DragEndCmd>>", self.on_drag_end)
 
-			# Le menu Ouvrir appartient à la vue Bibliothèque.
+			# Le menu Ouvrir apartient à la vue Bibliothèque
 			self.home_view.creer_menu_ouverture(self.library_view.cadreTitre, self.on_open_folder, self.on_open_file,self.on_load_playlist)
 			self.library_view.files_list.config(height=10)
 			message = "Aucun morceau chargé.\nUtilisez « Ouvrir » pour choisir des fichiers ou un dossier."
@@ -551,7 +551,7 @@ class MainWindow:
 		"""@brief Efface le morceau glissé à la fin ou à l'annulation du geste."""
 		self.cheminGlisse = None
 
-	def on_drop_files(self, event, playlist): #enzo
+	def on_drop_files(self, event, playlist):
 		"""@brief Ajoute seulement un morceau glissé depuis la bibliothèque."""
 		if self.cheminGlisse is None:
 			return REFUSE_DROP
