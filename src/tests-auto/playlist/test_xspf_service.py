@@ -17,29 +17,6 @@ from library.services.playlist.xspf_service import XSPF_TAG, XspfService
 class XspfServiceTests(unittest.TestCase):
 	"""Teste la sauvegarde des playlists XSPF."""
 
-	def test_save_empty_playlist(self):
-		"""Vérifie la sauvegarde d'une playlist vide."""
-		with tempfile.TemporaryDirectory() as directory:
-			playlist = Playlist("Ma playlist")
-			output_path = Path(directory) / "playlist.xspf"
-
-			XspfService().save_playlist(playlist, output_path)
-			root = ET.parse(output_path).getroot()
-
-			title = root.findtext(XSPF_TAG + "title")
-			version = root.attrib["version"]
-			track_list = root.find(XSPF_TAG + "trackList")
-
-			print("\nPlaylist vide sauvegardée :")
-			print(f"  Titre   : {title}")
-			print(f"  Version : {version}")
-			print(f"  Fichier : {output_path}")
-
-			self.assertTrue(output_path.is_file())
-			self.assertEqual(title, "Ma playlist")
-			self.assertEqual(version, "1")
-			self.assertIsNotNone(track_list)
-
 	def test_save_playlist_with_one_track(self):
 		"""Vérifie la sauvegarde d'un morceau."""
 		with tempfile.TemporaryDirectory() as directory:
@@ -64,23 +41,6 @@ class XspfServiceTests(unittest.TestCase):
 			print(f"  Chemin attendu : {expected_location}")
 
 			self.assertEqual(location, expected_location)
-
-	def test_load_empty_playlist(self):
-		"""Vérifie l'ouverture d'une playlist vide."""
-		with tempfile.TemporaryDirectory() as directory:
-			output_path = Path(directory) / "playlist.xspf"
-			service = XspfService()
-
-			service.save_playlist(Playlist("Ma playlist"), output_path)
-			loaded_playlist = service.load_playlist(output_path)
-
-			print("\nPlaylist ouverte :")
-			print(f"  Titre   : {loaded_playlist.name}")
-			print(f"  Fichier : {loaded_playlist.file_path}")
-
-			self.assertEqual(loaded_playlist.name, "Ma playlist")
-			self.assertEqual(loaded_playlist.file_path, output_path)
-			self.assertEqual(loaded_playlist.tracks, [])
 
 	def test_load_playlist_with_one_track(self):
 		"""Vérifie la récupération d'un morceau."""

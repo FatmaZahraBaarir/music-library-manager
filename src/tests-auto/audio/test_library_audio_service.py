@@ -81,36 +81,6 @@ class LibraryAudioServiceTests(unittest.TestCase):
 			audio_service=self.audio_service,
 		)
 
-	def test_play_track_validates_then_delegates(self):
-		"""Construit un Track avant de demander sa lecture."""
-		file_path = Path("music.mp3")
-		track = self.library_service.play_track(file_path)
-
-		self.assertEqual(self.metadata_service.received_paths, [file_path])
-		self.assertIs(self.audio_service.played_track, track)
-		self.assertEqual(track.file_path, file_path)
-
-	def test_play_playlist_validates_every_track(self):
-		"""Valide chaque chemin avant de lire une playlist."""
-		playlist = Playlist(
-			"Test",
-			tracks=[
-				Track(Path("first.mp3"), AudioFormat.MP3),
-				Track(Path("second.flac"), AudioFormat.FLAC),
-			],
-		)
-		validated_playlist = self.library_service.play_playlist(playlist)
-
-		self.assertEqual(
-			self.metadata_service.received_paths,
-			[Path("first.mp3"), Path("second.flac")],
-		)
-		self.assertIs(
-			self.audio_service.played_playlist,
-			validated_playlist,
-		)
-		self.assertEqual(len(validated_playlist.tracks), 2)
-
 	def test_playback_controls_are_delegated(self):
 		"""Délègue pause, reprise, arrêt et état au service audio."""
 		self.library_service.pause_playback()

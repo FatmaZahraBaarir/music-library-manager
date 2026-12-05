@@ -14,11 +14,13 @@ class FileFilter:
 	@staticmethod
 	def has_mp3_extension(extension):
 		"""@brief Vérifie une extension MP3 sans distinguer les majuscules."""
+		# lower accepte aussi des extensions comme .MP3.
 		return extension.lower() == FileFilter.MP3_EXTENSION
 
 	@staticmethod
 	def has_flac_extension(extension):
 		"""@brief Vérifie une extension FLAC sans distinguer les majuscules."""
+		# La comparaison reste centralisee avec la constante du format.
 		return extension.lower() == FileFilter.FLAC_EXTENSION
 
 	@staticmethod
@@ -26,14 +28,18 @@ class FileFilter:
 		"""@brief Vérifie une extension facultative et le type MIME réel."""
 		path = Path(file_path)
 		try:
+			# Un dossier ou un chemin absent ne peut pas etre un fichier audio.
 			if not path.is_file():
 				return False
 			extension = path.suffix.lower()
+			# Une extension absente reste acceptee si le contenu MIME est valide.
 			if extension and extension != expected_extension:
 				return False
+			# Le type MIME confirme le contenu reel au lieu de croire le nom du fichier.
 			mime_type = magic.from_file(str(path), mime=True)
 			return mime_type in accepted_mime_types
 		except (OSError, magic.MagicException):
+			# Un fichier inaccessible ou non analysable est simplement refuse.
 			return False
 
 	@staticmethod

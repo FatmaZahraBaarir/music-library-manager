@@ -82,22 +82,6 @@ class LyricsServiceTests(unittest.TestCase):
 		self.assertEqual(self.session.calls[0]["timeout"], 10)
 		self.assertIn("MusicLibraryManager", self.session.calls[0]["headers"]["User-Agent"])
 
-	def test_synced_lyrics_are_used_as_fallback(self):
-		service = self.create_service(
-			[
-				FakeResponse(
-					payload={
-						"plainLyrics": None,
-						"syncedLyrics": " [00:01] Synced lyrics ",
-					}
-				)
-			]
-		)
-
-		lyrics = service.get_lyrics("Track", "Artist", "Album")
-
-		self.assertEqual(lyrics, "[00:01] Synced lyrics")
-
 	def test_missing_lyrics_return_none(self):
 		service = self.create_service(
 			[

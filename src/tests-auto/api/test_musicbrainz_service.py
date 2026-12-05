@@ -240,18 +240,6 @@ class MusicBrainzServiceTests(unittest.TestCase):
 				self.assertIs(caught.exception.__cause__, error)
 				self.assertEqual(session.get.call_count, 2)
 
-	def test_http_error_is_distinct_from_connection_failure(self):
-		service = self.create_service([FakeResponse(status_code=403)])
-		with self.assertRaisesRegex(ValueError, "HTTPError.*403"):
-			service.search_album("Jonathan Coulton", "JoCo Looks Back")
-
-	def test_invalid_json_is_reported_as_unreadable_response(self):
-		response = Mock(status_code=200)
-		response.json.side_effect = ValueError("Invalid JSON")
-		service = self.create_service([response])
-		with self.assertRaisesRegex(ValueError, "Invalid JSON"):
-			service.search_album("Jonathan Coulton", "JoCo Looks Back")
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

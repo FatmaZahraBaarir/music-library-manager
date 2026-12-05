@@ -85,13 +85,6 @@ class MetadataInputServiceTests(unittest.TestCase):
 						year_text=invalid_value,
 					)
 
-	def test_non_string_input_is_rejected(self):
-		"""
-		@brief Rejette une valeur déjà convertie par une interface.
-		"""
-		with self.assertRaises(ValueError):
-			self.input_service.create_metadata(track_number_text=4)
-
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

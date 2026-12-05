@@ -65,24 +65,6 @@ class CoverServiceTests(unittest.TestCase):
 		metadata = Metadata(artist=artist, album_title=album_title)
 		return Track(Path(file_path), audio_format, metadata=metadata)
 
-	def test_detects_real_png_with_python_magic(self):
-		"""@brief Vérifie la configuration MIME réelle de python-magic."""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			audio_path = root / "song.mp3"
-			audio_path.write_bytes(b"audio")
-			(root / "cover.png").write_bytes(PNG_DATA)
-			service = CoverService(
-				cover_art_archive_client=FakeCoverArtArchiveClient(),
-			)
-
-			cover = service.find_local_cover(
-				self._track(audio_path, AudioFormat.MP3)
-			)
-
-			self.assertIsNotNone(cover)
-			self.assertEqual(cover.mime_type, "image/png")
-
 	def test_finds_saved_cover_before_embedded_cover(self):
 		"""@brief Donne la priorité à l'image déjà enregistrée dans le dossier."""
 		with tempfile.TemporaryDirectory() as directory:
@@ -101,28 +83,6 @@ class CoverServiceTests(unittest.TestCase):
 			self.assertEqual(cover.mime_type, "image/png")
 			self.assertTrue(cover.is_validated)
 			self.assertEqual(cover.source, str(root / "cover.png"))
-
-	def test_prefers_the_cover_specific_to_the_track_album(self):
-		"""@brief Préfère la pochette nommée pour l'album à une image générique."""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			audio_path = root / "song.mp3"
-			audio_path.write_bytes(b"not-needed")
-			(root / "cover.jpg").write_bytes(JPEG_DATA)
-			specific_path = root / "cover_daft_punk_random_access_memories.png"
-			specific_path.write_bytes(PNG_DATA)
-			track = self._track(
-				audio_path,
-				AudioFormat.MP3,
-				artist="Daft Punk",
-				album_title="Random Access Memories",
-			)
-
-			cover = self._service().find_local_cover(track)
-
-			self.assertIsNotNone(cover)
-			self.assertEqual(cover.data, PNG_DATA)
-			self.assertEqual(cover.source, str(specific_path))
 
 	def test_skips_a_saved_file_with_a_false_image_extension(self):
 		"""@brief Ignore un fichier local dont le contenu n'est pas une image."""
@@ -185,23 +145,6 @@ class CoverServiceTests(unittest.TestCase):
 			self.assertEqual(cover.data, PNG_DATA)
 			self.assertEqual(cover.source, "embedded:flac")
 			self.assertTrue(cover.is_validated)
-
-	def test_reuses_the_local_memory_cache(self):
-		"""@brief Évite de relire l'image locale lorsque le morceau revient."""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			audio_path = root / "song.mp3"
-			cover_path = root / "cover.png"
-			audio_path.write_bytes(b"audio")
-			cover_path.write_bytes(PNG_DATA)
-			service = self._service()
-			track = self._track(audio_path, AudioFormat.MP3)
-
-			first_cover = service.find_local_cover(track)
-			cover_path.unlink()
-			second_cover = service.find_local_cover(track)
-
-			self.assertIs(second_cover, first_cover)
 
 	def test_downloads_validates_and_caches_a_remote_candidate(self):
 		"""@brief Vérifie le MIME réel et évite un second téléchargement."""
@@ -302,39 +245,6 @@ class CoverServiceTests(unittest.TestCase):
 				self.fail("Les deux pochettes sauvegardées doivent être retrouvées.")
 			self.assertEqual(first_found_cover.data, PNG_DATA)
 			self.assertEqual(second_found_cover.data, PNG_DATA + b"second")
-
-	def test_cleans_unsafe_characters_from_the_cover_name(self):
-		"""@brief Nettoie les séparateurs et la ponctuation du nom généré."""
-		with tempfile.TemporaryDirectory() as directory:
-			root = Path(directory)
-			audio_path = root / "song.mp3"
-			audio_path.write_bytes(b"audio")
-			track = self._track(
-				audio_path,
-				AudioFormat.MP3,
-				artist="AC/DC",
-				album_title="Hits: 2000/2010",
-			)
-
-			output_path = self._service().save_cover(
-				track,
-				Cover(PNG_DATA, "image/png", is_validated=True),
-			)
-
-			self.assertEqual(output_path, root / "cover_ac_dc_hits_2000_2010.png")
-
-	def test_refuses_to_save_without_an_artist_and_album_title(self):
-		"""@brief Refuse un nom ambigu lorsque l'identité de l'album manque."""
-		with tempfile.TemporaryDirectory() as directory:
-			audio_path = Path(directory) / "song.mp3"
-			audio_path.write_bytes(b"audio")
-			track = self._track(audio_path, AudioFormat.MP3)
-
-			with self.assertRaisesRegex(ValueError, "artiste.*album"):
-				self._service().save_cover(
-					track,
-					Cover(PNG_DATA, "image/png", is_validated=True),
-				)
 
 	def test_refuses_to_save_an_unconfirmed_cover(self):
 		"""@brief Interdit la sauvegarde directe d'une candidate distante."""

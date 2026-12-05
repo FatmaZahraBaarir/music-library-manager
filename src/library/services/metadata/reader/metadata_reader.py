@@ -28,6 +28,7 @@ class MetadataReader:
 		if isinstance(value, (list, tuple)):
 			if not value:
 				return None
+			# Mutagen renvoie souvent une liste meme pour un tag unique.
 			value = value[0]
 		return TextUtils.clean_optional_text(str(value))
 
@@ -44,6 +45,7 @@ class MetadataReader:
 		if text is None:
 			return None
 		try:
+			# Un numero comme 3/12 conserve seulement la position de la piste.
 			return int(text.split("/", 1)[0])
 		except ValueError:
 			return None
@@ -61,6 +63,7 @@ class MetadataReader:
 		if text is None:
 			return None
 		try:
+			# Les quatre premiers caracteres couvrent une date comme 2026-03-01.
 			return int(text[:4])
 		except ValueError:
 			return None
@@ -76,10 +79,12 @@ class MetadataReader:
 		@raise ValueError Si Mutagen ne peut pas lire le fichier.
 		"""
 		try:
+			# TIT2, TPE1 et TALB sont les cadres ID3 principaux utilises ici.
 			audio = MP3(file_path)
 			tags = audio.tags
 
 			if tags is None:
+				# Un fichier sans tags produit des metadonnees vides mais valides.
 				return Metadata()
 
 			return Metadata(
@@ -103,6 +108,7 @@ class MetadataReader:
 		@raise ValueError Si Mutagen ne peut pas lire le fichier.
 		"""
 		try:
+			# FLAC expose les commentaires Vorbis avec des noms de cles lisibles.
 			audio = FLAC(file_path)
 
 			return Metadata(
@@ -127,6 +133,7 @@ class MetadataReader:
 		"""
 		try:
 			audio = MP3(file_path)
+			# info.length appartient au flux audio et peut etre absent.
 			length = getattr(audio.info, "length", None)
 			return float(length) if length is not None else None
 		except (MutagenError, OSError) as error:
@@ -144,6 +151,7 @@ class MetadataReader:
 		"""
 		try:
 			audio = FLAC(file_path)
+			# La meme representation en secondes est utilisee pour les deux formats.
 			length = getattr(audio.info, "length", None)
 			return float(length) if length is not None else None
 		except (MutagenError, OSError) as error:

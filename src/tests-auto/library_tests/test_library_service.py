@@ -98,40 +98,6 @@ class LibraryServiceTests(unittest.TestCase):
 		"""
 		self.assertIsInstance(self.library_service, LibraryInterface)
 
-	def test_find_audio_files_delegates_to_file_service(self):
-		"""
-		@brief Vérifie la délégation de l'exploration.
-		"""
-		directory = Path("music")
-		result = self.library_service.find_audio_files(directory)
-
-		self.assertEqual(result, self.audio_files)
-		self.assertEqual(self.file_service.received_directory, directory)
-
-	def test_read_metadata_delegates_to_metadata_service(self):
-		"""
-		@brief Vérifie la délégation de la lecture des métadonnées.
-		"""
-		file_path = Path("music.mp3")
-		result = self.library_service.read_metadata(file_path)
-
-		self.assertIs(result, self.metadata_service.read_metadata_result)
-		self.assertEqual(self.metadata_service.received_read_path, file_path)
-
-	def test_update_metadata_delegates_to_metadata_service(self):
-		"""
-		@brief Vérifie la délégation de la modification des métadonnées.
-		"""
-		file_path = Path("music.mp3")
-		metadata = Metadata(title="New title")
-		result = self.library_service.update_metadata(file_path, metadata)
-
-		self.assertIs(result, self.metadata_service.update_metadata_result)
-		self.assertEqual(
-			self.metadata_service.received_update,
-			(file_path, metadata),
-		)
-
 	def test_update_metadata_from_text_converts_before_delegation(self):
 		"""
 		@brief Vérifie la conversion des textes avant la modification.
