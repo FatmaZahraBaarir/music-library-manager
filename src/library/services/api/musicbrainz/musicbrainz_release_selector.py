@@ -78,12 +78,12 @@ class MusicBrainzReleaseSelector:
 		# Les similarites permettent un repli controle sans accepter le premier resultat.
 		title_similarity = MusicMatching.text_similarity(album_title, release_title)
 		artist_similarity = MusicMatching.text_similarity(artist, release_artist)
-		base_title_equal = (
-			MusicMatching.base_album_title(album_title)
-			== MusicMatching.base_album_title(release_title)
+		title_variant_match = MusicMatching.album_titles_match(
+			album_title,
+			release_title,
 		)
 		if (
-			not base_title_equal
+			not title_variant_match
 			and title_similarity
 			< MusicBrainzReleaseSelector.TITLE_SIMILARITY_THRESHOLD
 		):
@@ -93,9 +93,9 @@ class MusicBrainzReleaseSelector:
 			< MusicBrainzReleaseSelector.ARTIST_SIMILARITY_THRESHOLD
 		):
 			return None
-		# Un titre de base identique reste prioritaire sur les simples similarites.
+		# Une edition reconnue reste prioritaire sur les simples similarites.
 		return (
-			base_title_equal,
+			title_variant_match,
 			MusicMatching.normalize_music_text(artist)
 			== MusicMatching.normalize_music_text(release_artist),
 			title_similarity,

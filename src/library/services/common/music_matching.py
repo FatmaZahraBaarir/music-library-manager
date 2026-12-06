@@ -6,33 +6,14 @@ from difflib import SequenceMatcher
 class MusicMatching:
 	"""@brief Regroupe les comparaisons musicales sans conserver d'état."""
 
-	# Retire seulement une mention d'edition placee a la fin du titre.
-	ALBUM_EDITION_SUFFIX_PATTERN = re.compile(
-		r"""
-		^(?P<title>.+?)
-		(?:
-			\s*[\(\[]\s*
-			(?:\d{1,4}(?:st|nd|rd|th)?\s+)?
-			(?:deluxe|expanded|remaster(?:ed)?|anniversary|special|collector(?:'s)?|bonus\s+tracks?)
-			(?:\s+(?:edition|version))?
-			\s*[\)\]]
-			|
-			\s*[-–—:]\s*
-			(?:\d{1,4}(?:st|nd|rd|th)?\s+)?
-			(?:deluxe|expanded|remaster(?:ed)?|anniversary|special|collector(?:'s)?|bonus\s+tracks?)
-			(?:\s+(?:edition|version))?
-			|
-			\s+
-			(?:
-				(?:deluxe|expanded)(?:\s+(?:edition|version))?
-				|(?:special|collector(?:'s)?|anniversary)\s+(?:edition|version)
-				|(?:\d{4}\s+)?remaster(?:ed)?
-				|bonus\s+tracks?
-			)
-		)
-		\s*$
-		""",
-		re.IGNORECASE | re.VERBOSE,
+	ALBUM_EDITION_MARKERS = (
+		"deluxe",
+		"expanded",
+		"remaster",
+		"anniversary",
+		"special edition",
+		"collector",
+		"bonus track",
 	)
 
 	TRACK_VERSION_MARKERS = (
@@ -87,18 +68,28 @@ class MusicMatching:
 		return normalized
 
 	@staticmethod
-	def base_album_title(value):
-		"""@brief Retourne le titre sans suffixe d'édition reconnu par regex."""
-		# La regex travaille sans accents mais conserve encore la ponctuation utile.
-		text_without_accents = MusicMatching._text_without_accents(value).strip()
-		match = MusicMatching.ALBUM_EDITION_SUFFIX_PATTERN.fullmatch(
-			text_without_accents
+	def album_titles_match(first_title, second_title):
+		"""@brief Vérifie si deux titres représentent des éditions du même album."""
+		first = MusicMatching.normalize_music_text(first_title)
+		second = MusicMatching.normalize_music_text(second_title)
+		if not first or not second:
+			return False
+		if first == second:
+			return True
+
+		# Le titre le plus long doit commencer par le titre de base complet.
+		if second.startswith(first + " "):
+			suffix = second[len(first):].strip()
+		elif first.startswith(second + " "):
+			suffix = first[len(second):].strip()
+		else:
+			return False
+
+		# La partie restante doit indiquer une édition connue.
+		return any(
+			marker in suffix
+			for marker in MusicMatching.ALBUM_EDITION_MARKERS
 		)
-		if match is None:
-			# Un titre sans suffixe connu est seulement normalise.
-			return MusicMatching.normalize_music_text(value)
-		# Le groupe title contient la partie situee avant la mention d'edition.
-		return MusicMatching.normalize_music_text(match.group("title"))
 
 	@staticmethod
 	def base_track_title(value):

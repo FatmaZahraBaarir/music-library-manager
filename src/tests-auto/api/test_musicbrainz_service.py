@@ -131,7 +131,7 @@ class MusicBrainzServiceTests(unittest.TestCase):
 			],
 		}
 
-	def test_search_album_selects_best_exact_official_release(self):
+	def test_search_album_selects_best_official_release_for_known_edition(self):
 		service = self.create_service(
 			[
 				FakeResponse(payload=self.search_payload()),
@@ -139,7 +139,10 @@ class MusicBrainzServiceTests(unittest.TestCase):
 			]
 		)
 
-		album = service.search_album(" Example Artist ", " Example Album ")
+		album = service.search_album(
+			" Example Artist ",
+			" Example Album Deluxe Edition ",
+		)
 
 		self.assertEqual(album.musicbrainz_id, "best-release")
 		self.assertEqual(album.title, "Example Album")
