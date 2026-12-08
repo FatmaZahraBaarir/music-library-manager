@@ -74,18 +74,18 @@ class LibraryView:
 					# Hors du dossier affiché, on utilise le nom du fichier
 					nomAffiche = chemin.name
 
-			# Ces valeurs sont réinitialisées pour chaque ligne
-			artiste = "—"
-			album = "—"
-			duree = "—"
+			# Ces valeurs sont réinitialisées pour chaque ligne.
+			artiste = "-"
+			album = "-"
+			duree = "-"
 			format_audio = "-"
 
 			try:
 				morceau = read_track(cheminFichier)
 				format_audio = morceau.format.value.upper()
 				titre = morceau.metadata.title or nomAffiche
-				artiste = morceau.metadata.artist or "—"
-				album = morceau.metadata.album_title or "—"
+				artiste = morceau.metadata.artist or "-"
+				album = morceau.metadata.album_title or "-"
 
 				if morceau.duration_seconds is not None:
 					duree = format_duration(morceau.duration_seconds)
