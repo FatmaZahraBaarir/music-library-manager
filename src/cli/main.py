@@ -196,7 +196,7 @@ def display_album(album):
 	for number, track in enumerate(album.tracks, start=1):
 		disc = track.disc_number if track.disc_number is not None else "?"
 		position = track.position if track.position is not None else "?"
-		print(f"{number}. {track.title} -     {track.artist or album.artist} "
+		print(f"{number}. {track.title} - {track.artist or album.artist} "
 			f"(disque {disc}, piste {position}, {format_duration(track.duration_seconds)})")
 
 
