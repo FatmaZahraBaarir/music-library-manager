@@ -20,7 +20,7 @@ class FileService:
 		@return Liste triée des fichiers MP3 et FLAC valides.
 		@rtype list de pathlib.Path
 		@raise ValueError Si le chemin n'existe pas, n'est pas un dossier ou
-		       si l'exploration échoue.
+		si l'exploration échoue.
 		"""
 		directory = Path(directory_path)
 
